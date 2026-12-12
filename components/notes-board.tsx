@@ -5,14 +5,17 @@ import { ChevronDown, Loader2, NotebookPen, Pencil, Trash2 } from "lucide-react"
 import { z } from "zod";
 import type { JournalNote } from "@/lib/note-schema";
 import { NoteSummary } from "@/components/note-summary";
+import { noteImagesSchema, type NoteImage } from "@/lib/note-images";
+import { NoteImages, SavedNoteImages, fetchNoteImages } from "@/components/note-images";
 
 const storageKey = "edgelog:note-draft:v1";
 const draftSchema = z.object({
   id: z.string().uuid(), title: z.string().max(120), content: z.string().max(10000),
   updated_at: z.string().datetime({ offset: true }).nullable(),
+  images: noteImagesSchema.optional(),
 });
 type Draft = z.infer<typeof draftSchema>;
-const emptyDraft = (): Draft => ({ id: crypto.randomUUID(), title: "", content: "", updated_at: null });
+const emptyDraft = (): Draft => ({ id: crypto.randomUUID(), title: "", content: "", updated_at: null, images: [] });
 const dateLabel = (value: string) => new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const orderNotes = (notes: JournalNote[]) => [...notes].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id));
 
@@ -26,6 +29,10 @@ export function NotesBoard() {
   const [storageError, setStorageError] = useState("");
   const [message, setMessage] = useState("");
   const [aiWarning, setAiWarning] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
+  const draftRef = useRef<Draft | null>(null);
+  const originalImages = useRef<Record<string, NoteImage[]>>({});
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -39,9 +46,25 @@ export function NotesBoard() {
         else warning = "Der gespeicherte Entwurf konnte nicht wiederhergestellt werden.";
       }
     } catch { warning = "Die lokale Entwurfssicherung ist nicht verfügbar. Bitte vor dem Verlassen speichern."; }
-    const frame = requestAnimationFrame(() => { setDraft(restored ?? emptyDraft()); setStorageError(warning); });
+    const frame = requestAnimationFrame(() => { const next = restored ?? emptyDraft(); draftRef.current = next; setDraft(next); setStorageError(warning); });
     return () => cancelAnimationFrame(frame);
   }, []);
+
+  const needsImages = !!draft?.updated_at && draft.images === undefined;
+  useEffect(() => {
+    const current = draftRef.current;
+    if (!needsImages || !current?.updated_at) return;
+    const controller = new AbortController();
+    void fetchNoteImages(current.id, current.updated_at, controller.signal).then((images) => {
+      const latest = draftRef.current;
+      if (!controller.signal.aborted && latest?.id === current.id && latest.updated_at === current.updated_at) {
+        originalImages.current[current.id] = images;
+        const next = { ...latest, images }; draftRef.current = next; setDraft(next);
+        try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { setStorageError("Der Entwurf kann auf diesem Gerät nicht gesichert werden."); }
+      }
+    }).catch(() => { if (!controller.signal.aborted) setError("Die Bilder des Entwurfs konnten nicht geladen werden. Bitte die Seite neu laden. Ihr Text bleibt erhalten."); });
+    return () => controller.abort();
+  }, [needsImages, draft?.id, draft?.updated_at]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,13 +91,14 @@ export function NotesBoard() {
 
   // Store on input, so navigation immediately after typing cannot lose text.
   function keepDraft(next: Draft) {
+    draftRef.current = next;
     setDraft(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); setStorageError(""); }
     catch { setStorageError("Der Entwurf kann auf diesem Gerät nicht gesichert werden. Bitte vor dem Verlassen speichern."); }
   }
 
   function resetDraft() {
-    setDraft(emptyDraft());
+    const next = emptyDraft(); draftRef.current = next; setDraft(next);
     try { localStorage.removeItem(storageKey); setStorageError(""); }
     catch { setStorageError("Der lokale Entwurf konnte nicht entfernt werden."); }
   }
@@ -82,16 +106,22 @@ export function NotesBoard() {
   function hasChanges() {
     if (!draft) return false;
     const original = notes.find((note) => note.id === draft.id);
-    return original ? original.title !== draft.title || original.content !== draft.content : Boolean(draft.title || draft.content);
+    return original ? original.title !== draft.title || original.content !== draft.content || JSON.stringify(draft.images ?? []) !== JSON.stringify(originalImages.current[draft.id] ?? null) : Boolean(draft.title || draft.content || draft.images?.length);
   }
 
-  function edit(note: JournalNote) {
+  async function edit(note: JournalNote) {
+    if (busy || uploading) return;
     if (draft?.id === note.id) { textareaRef.current?.focus(); return; }
     if (hasChanges() && !window.confirm("Ungespeicherten Entwurf verwerfen und diese Notiz bearbeiten?")) return;
-    keepDraft({ id: note.id, title: note.title, content: note.content, updated_at: note.updated_at });
-    setError(""); setMessage("");
-    textareaRef.current?.focus();
-    textareaRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    setBusy(true); setError("");
+    try {
+      const images = await fetchNoteImages(note.id, note.updated_at);
+      originalImages.current[note.id] = images;
+      keepDraft({ id: note.id, title: note.title, content: note.content, updated_at: note.updated_at, images });
+      setMessage("");
+      textareaRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Bilder konnten nicht geladen werden."); }
+    finally { setBusy(false); }
   }
 
   function discard() {
@@ -101,7 +131,7 @@ export function NotesBoard() {
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (!draft?.content.trim() || busy) return;
+    if (!draft?.content.trim() || busy || uploading || needsImages) return;
     setBusy(true); setError(""); setMessage(""); setAiWarning("");
     try {
       const response = await fetch("/api/notes", {
@@ -118,7 +148,7 @@ export function NotesBoard() {
   }
 
   async function remove(note: JournalNote) {
-    if (busy || !window.confirm(`Notiz „${note.title || "Ohne Titel"}“ endgültig löschen?`)) return;
+    if (busy || uploading || !window.confirm(`Notiz „${note.title || "Ohne Titel"}“ endgültig löschen?`)) return;
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/notes", {
@@ -140,22 +170,23 @@ export function NotesBoard() {
       <form onSubmit={(event) => void save(event)} className="panel space-y-4 p-4 sm:p-6" aria-label="Notiz verfassen">
         <h2 className="text-sm font-semibold">{draft?.updated_at ? "Notiz bearbeiten" : "Gedanken festhalten"}</h2>
         <label className="block"><span className="label">Titel <span className="normal-case tracking-normal">· optional</span></span>
-          <input className="field" maxLength={120} placeholder="Leer lassen – die KI findet einen Titel" value={draft?.title ?? ""} disabled={!draft || busy}
+          <input className="field" maxLength={120} placeholder="Leer lassen – die KI findet einen Titel" value={draft?.title ?? ""} disabled={!draft || busy || uploading}
             onChange={(event) => { if (draft) { keepDraft({ ...draft, title: event.target.value }); setMessage(""); } }} />
         </label>
         <label className="block"><span className="label">Ihre Notiz</span>
           <textarea ref={textareaRef} className="field !h-auto min-h-48 resize-y py-3 leading-7" rows={7} maxLength={10000} required
-            placeholder="Was ist Ihnen eingefallen? Was möchten Sie sich merken?" value={draft?.content ?? ""} disabled={!draft || busy}
+            placeholder="Was ist Ihnen eingefallen? Was möchten Sie sich merken?" value={draft?.content ?? ""} disabled={!draft || busy || uploading}
             onChange={(event) => { if (draft) { keepDraft({ ...draft, content: event.target.value }); setMessage(""); } }} />
         </label>
+        {needsImages ? <p className="text-xs text-zinc-500">Bilder des Entwurfs werden geladen…</p> : draft && <NoteImages key={draft.id} noteId={draft.id} images={draft.images ?? []} disabled={busy} onBusy={setUploading} onChange={(update) => { const current = draftRef.current; if (current) keepDraft({ ...current, images: update(current.images ?? []) }); }} />}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={!draft?.content.trim() || busy || loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-lime px-5 text-sm font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" disabled={!draft?.content.trim() || busy || loading || uploading || needsImages} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-lime px-5 text-sm font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} {draft?.updated_at ? "Änderungen speichern" : "Notiz speichern"}
           </button>
-          {draft && (draft.updated_at || draft.title || draft.content) && <button type="button" disabled={busy} onClick={discard} className="min-h-11 px-2 text-xs text-zinc-400 hover:text-white disabled:opacity-50">{draft.updated_at ? "Bearbeitung beenden" : "Entwurf verwerfen"}</button>}
+          {draft && Boolean(draft.updated_at || draft.title || draft.content || draft.images?.length) && <button type="button" disabled={busy || uploading} onClick={discard} className="min-h-11 px-2 text-xs text-zinc-400 hover:text-white disabled:opacity-50">{draft.updated_at ? "Bearbeitung beenden" : "Entwurf verwerfen"}</button>}
         </div>
         <p className="text-xs leading-5 text-zinc-500">Entwürfe bleiben auf diesem Gerät erhalten. Gespeicherte Notizen sind auch auf Ihren anderen Geräten verfügbar.</p>
-        <p className="text-xs leading-5 text-zinc-500">Ohne Titel erstellt die KI beim Speichern einen passenden Vorschlag. Titel und Kurzfassungen nutzen Ihr Anthropic-Guthaben.</p>
+        <p className="text-xs leading-5 text-zinc-500">Ohne Titel erstellt die KI beim Speichern einen passenden Vorschlag. Titel und Kurzfassungen nutzen Ihr Anthropic-Guthaben und beziehen sich auf den Notiztext.</p>
         {storageError && <p role="alert" className="text-xs leading-5 text-amber-400">{storageError}</p>}
       </form>
 
@@ -167,7 +198,7 @@ export function NotesBoard() {
         {loading && <p role="status" className="flex items-center gap-2 py-6 text-sm text-zinc-500"><Loader2 className="h-4 w-4 animate-spin" /> Notizen werden geladen…</p>}
         {loadError && <div role="alert" className="panel p-4 text-sm leading-6 text-amber-400"><p>{loadError}</p><button type="button" onClick={() => window.location.reload()} className="mt-2 min-h-11 text-xs underline">Erneut laden</button></div>}
         {!loading && !loadError && notes.length === 0 && <div className="panel px-5 py-10 text-center"><NotebookPen className="mx-auto mb-3 h-6 w-6 text-zinc-600" /><p className="text-sm text-zinc-400">Noch keine Notizen.</p><p className="mt-1 text-xs text-zinc-500">Halten Sie oben Ihren ersten Gedanken fest.</p></div>}
-        {notes.map((note) => <details key={note.id} id={`note-${note.id}`} className={`panel group scroll-mt-24 ${draft?.id === note.id ? "border-lime/40" : ""}`}>
+        {notes.map((note) => <details key={note.id} id={`note-${note.id}`} onToggle={(event) => { const open = event.currentTarget.open; setOpenNotes((current) => { const next = new Set(current); if (open) next.add(note.id); else next.delete(note.id); return next; }); }} className={`panel group scroll-mt-24 ${draft?.id === note.id ? "border-lime/40" : ""}`}>
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl p-3 focus-visible:outline-2 focus-visible:outline-lime sm:px-4 [&::-webkit-details-marker]:hidden">
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-sm font-semibold">{note.title || "Ohne Titel"}</h3>
@@ -179,10 +210,11 @@ export function NotesBoard() {
           <div className="border-t border-line px-4 pb-4 sm:px-5">
           {note.title && <p className="mt-3 whitespace-pre-wrap break-words text-base font-semibold">{note.title}</p>}
           <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-zinc-300">{note.content}</p>
+          {openNotes.has(note.id) && <SavedNoteImages key={note.updated_at} id={note.id} version={note.updated_at} />}
           <NoteSummary key={`${note.id}:${note.updated_at}`} id={note.id} updatedAt={note.updated_at} disabled={busy} />
           <div className="mt-4 flex flex-wrap gap-4 border-t border-line pt-2">
-            <button type="button" disabled={busy || !draft} onClick={() => edit(note)} className="inline-flex min-h-11 items-center gap-2 text-xs font-medium text-zinc-400 hover:text-lime disabled:opacity-50"><Pencil className="h-3.5 w-3.5" /> Bearbeiten</button>
-            <button type="button" disabled={busy} onClick={() => void remove(note)} className="inline-flex min-h-11 items-center gap-2 text-xs text-zinc-500 hover:text-rose-400 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Löschen</button>
+            <button type="button" disabled={busy || uploading || !draft} onClick={() => void edit(note)} className="inline-flex min-h-11 items-center gap-2 text-xs font-medium text-zinc-400 hover:text-lime disabled:opacity-50"><Pencil className="h-3.5 w-3.5" /> Bearbeiten</button>
+            <button type="button" disabled={busy || uploading} onClick={() => void remove(note)} className="inline-flex min-h-11 items-center gap-2 text-xs text-zinc-500 hover:text-rose-400 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /> Löschen</button>
           </div>
           </div>
         </details>)}

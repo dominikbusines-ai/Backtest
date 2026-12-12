@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Filter, Image as ImageIcon, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import type { Direction, ResultType, Trade, TradeMode } from "@/lib/types";
+import { TradeImageGallery } from "@/components/trade-image-gallery";
 
 const formatDate = (date: string) => new Intl.DateTimeFormat("de-DE").format(new Date(`${date}T12:00:00`));
 const resultText = (trade: Trade) => trade.result_type === "no_trade" ? "Kein Trade" : trade.result_r === null ? "—" : `${trade.result_r > 0 ? "+" : ""}${trade.result_r.toFixed(2)}R`;
@@ -78,6 +79,8 @@ export function TradesTable() {
     </section>
 
     {deleteError && <div role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-xs text-rose-400">{deleteError}</div>}
+
+    <TradeImageGallery trades={filtered} />
 
     <section className="space-y-3 md:hidden" aria-label="Trades als Karten">
       <div className="flex items-center justify-between px-1"><p className="text-sm font-semibold">{filtered.length} {filtered.length === 1 ? "Eintrag" : "Einträge"}</p><p className="text-xs text-zinc-600">{trades.length !== filtered.length ? `${trades.length} gesamt` : "Neueste zuerst"}</p></div>

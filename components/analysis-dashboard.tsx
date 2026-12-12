@@ -6,6 +6,7 @@ import { calculateStats } from "@/lib/stats";
 import type { Trade, TradeMode } from "@/lib/types";
 import { MetricCard } from "@/components/metric-card";
 import { TradeReviews } from "@/components/trade-reviews";
+import { TradeImageGallery } from "@/components/trade-image-gallery";
 
 const format = (value: number, suffix = "") => `${value.toFixed(2)}${suffix}`;
 const pf = (value: number | null) => value === null ? "∞" : value.toFixed(2);
@@ -60,6 +61,8 @@ export function AnalysisDashboard() {
       <MetricCard label="Gesamtes R" value={format(stats.totalR, "R")} tone={stats.totalR > 0 ? "positive" : stats.totalR < 0 ? "negative" : "default"} /><MetricCard label="Ø Gewinner" value={format(stats.avgWinner, "R")} /><MetricCard label="Ø Verlierer" value={format(stats.avgLoser, "R")} /><MetricCard label="Ø geplantes R:R" value={format(stats.avgPlannedRr)} /><MetricCard label="Profit Factor" value={pf(stats.profitFactor)} /><MetricCard label="Expectancy" value={format(stats.expectancy, "R")} />
     </div></section>
 
+
+    <section className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><p className="text-sm font-semibold">{tradeMode === "live" ? "Live-Trade-Bilder" : "Backtest-Bilder"}</p><p className="mt-1 text-xs text-zinc-500">In Großansicht durchblättern – mit Pfeiltasten oder Wischen. Neueste zuerst.</p></div><TradeImageGallery key={tradeMode} trades={modeTrades} /></section>
 
     <TradeReviews key={tradeMode} trades={reviewedTrades} />
 

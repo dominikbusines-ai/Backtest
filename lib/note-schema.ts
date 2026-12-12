@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { noteImagesSchema } from "@/lib/note-images";
 
 export const noteInputSchema = z.object({
   id: z.string().uuid(),
   title: z.string().trim().max(120),
   content: z.string().trim().min(1, "Bitte einen Notiztext eingeben.").max(10000),
+  images: noteImagesSchema.optional(),
 });
 
 export const noteVersionSchema = z.object({
