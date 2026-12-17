@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-40 bg-gradient-to-b from-ink/95 to-transparent pt-[env(safe-area-inset-top)]">
+      <header className="app-header sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 sm:h-20 sm:px-5 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
           <Link href="/" className="flex min-h-11 items-center gap-2.5 justify-self-start" aria-label="EdgeLog Startseite">
             <span className="flex h-8 w-8 items-center justify-center rounded-[11px] bg-lime text-sm font-black text-ink">E</span>

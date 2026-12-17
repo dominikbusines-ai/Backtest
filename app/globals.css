@@ -51,13 +51,39 @@ button, a, summary { touch-action: manipulation; }
   text-transform: none;
   letter-spacing: .01em;
 }
+/* Keep the filtered surface separate from the controls in both stacking contexts. */
+.app-header::before, .mobile-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: rgba(11, 13, 17, .96);
+}
+.app-header > div, .mobile-nav > div {
+  position: relative;
+  z-index: 1;
+}
+.app-header::before {
+  box-shadow: 0 1px 0 rgba(255,255,255,.07), 0 6px 20px #0002;
+}
+.mobile-nav::before {
+  inset: -10px -.5rem calc(-.625rem - env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 18px #0002;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .app-header::before, .mobile-nav::before {
+    background: rgba(11, 13, 17, .7);
+    -webkit-backdrop-filter: blur(22px) saturate(135%);
+    backdrop-filter: blur(22px) saturate(135%);
+  }
+}
 .glass-nav {
   padding: 4px;
   background: var(--glass);
-  border: 1px solid var(--hairline);
+  border: 1px solid rgba(235,242,255,.16);
   border-radius: 999px;
   box-shadow: var(--lift);
-  backdrop-filter: blur(26px) saturate(155%);
 }
 .glass-nav a { border-radius: 999px; }
 .glass-nav a[aria-current] {
@@ -163,7 +189,7 @@ details.panel > summary:hover { background: #ffffff04; border-radius: inherit; }
 @media (max-width: 639px) {
   .app-main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
   .mobile-nav { bottom: calc(.625rem + env(safe-area-inset-bottom)); }
-  .mobile-nav .glass-nav { border-radius: 32px; }
+  .mobile-nav .glass-nav { border-radius: 32px; background: #1d2026; }
   .mobile-nav a { border-radius: 27px; }
   .mobile-nav span { font-size: clamp(.52rem, 2.45vw, .65rem); letter-spacing: -.035em; }
   .panel { border-radius: 22px; }
