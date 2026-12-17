@@ -3,6 +3,8 @@ import { PendingScreenshotProvider } from "@/components/pending-screenshot-provi
 import "./globals.css";
 
 export const metadata: Metadata = {
+  applicationName: "EdgeLog",
+  appleWebApp: { capable: true, title: "EdgeLog", statusBarStyle: "default" },
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: "EdgeLog — Trading Backtesting",
   description: "Trades schnell erfassen, Muster vergleichen und den eigenen Edge messen.",

@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "EdgeLog",
+  "short_name": "EdgeLog",
+  "lang": "de",
+  "start_url": "/trades",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#080a0d",
+  "background_color": "#0b0d11",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
