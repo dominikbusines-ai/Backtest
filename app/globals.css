@@ -59,17 +59,21 @@ button, a, summary { touch-action: manipulation; }
   z-index: 0;
   pointer-events: none;
   background: rgba(11, 13, 17, .96);
+  --nav-fade: linear-gradient(var(--fade-direction), transparent, #0002 10px, #0008 22px, #000e 34px, #000 44px);
+  -webkit-mask-image: var(--nav-fade);
+  mask-image: var(--nav-fade);
 }
 .app-header > div, .mobile-nav > div {
   position: relative;
   z-index: 1;
 }
 .app-header::before {
-  box-shadow: 0 1px 0 rgba(255,255,255,.07), 0 6px 20px #0002;
+  --fade-direction: to top;
+  bottom: -24px;
 }
 .mobile-nav::before {
-  inset: -10px -.5rem calc(-.625rem - env(safe-area-inset-bottom));
-  box-shadow: 0 -8px 18px #0002;
+  --fade-direction: to bottom;
+  inset: -44px -.5rem calc(-.625rem - env(safe-area-inset-bottom));
 }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .app-header::before, .mobile-nav::before {
