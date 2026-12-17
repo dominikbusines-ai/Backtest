@@ -175,12 +175,16 @@ export function NotesBoard() {
           <input className="field" maxLength={120} value={draft?.title ?? ""} disabled={!draft || busy || uploading}
             onChange={(event) => { if (draft) { keepDraft({ ...draft, title: event.target.value }); setMessage(""); } }} />
         </label>
-        <label className="block"><span className="label">Ihre Notiz</span>
-          <textarea ref={textareaRef} className="field !h-auto min-h-48 resize-y py-3 leading-7" rows={6} maxLength={10000} required
-            value={draft?.content ?? ""} disabled={!draft || busy || uploading}
-            onChange={(event) => { if (draft) { keepDraft({ ...draft, content: event.target.value }); setMessage(""); } }} />
-        </label>
-        {needsImages ? <p className="text-xs text-zinc-500">Bilder des Entwurfs werden geladen…</p> : draft && <NoteImages key={draft.id} noteId={draft.id} images={draft.images ?? []} disabled={busy} onBusy={setUploading} onChange={(update) => { const current = draftRef.current; if (current) keepDraft({ ...current, images: update(current.images ?? []) }); }} />}
+        <div>
+          <label htmlFor="note-content" className="label">Ihre Notiz</label>
+          <NoteImages key={draft?.id} noteId={draft?.id} images={draft?.images ?? []} disabled={busy || needsImages} onBusy={setUploading}
+            onChange={(update) => { const current = draftRef.current; if (current) keepDraft({ ...current, images: update(current.images ?? []) }); }}>
+            <textarea id="note-content" ref={textareaRef} className="block min-h-36 w-full resize-y rounded-t-[20px] bg-transparent px-4 pt-3 text-sm leading-7 text-zinc-100 outline-none" rows={5} maxLength={10000} required
+              value={draft?.content ?? ""} disabled={!draft || busy || uploading}
+              onChange={(event) => { if (draft) { keepDraft({ ...draft, content: event.target.value }); setMessage(""); } }} />
+          </NoteImages>
+          {needsImages && <p className="text-xs text-zinc-500">Bilder des Entwurfs werden geladen…</p>}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={!draft?.content.trim() || busy || loading || uploading || needsImages} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-lime px-5 text-sm font-bold text-ink disabled:cursor-not-allowed disabled:opacity-50">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />} {draft?.updated_at ? "Änderungen speichern" : "Notiz speichern"}

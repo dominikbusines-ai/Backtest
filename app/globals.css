@@ -51,36 +51,39 @@ button, a, summary { touch-action: manipulation; }
   text-transform: none;
   letter-spacing: .01em;
 }
-/* Keep the filtered surface separate from the controls in both stacking contexts. */
-.app-header::before, .mobile-nav::before {
+/* Two independent blur radii soften the whole backdrop. Controls stay above both. */
+.app-header {
+  --fade-direction: to top;
+  --surface-inset: 0 0 -32px;
+}
+.mobile-nav {
+  --fade-direction: to bottom;
+  --surface-inset: -64px -.5rem calc(-.625rem - env(safe-area-inset-bottom));
+}
+:is(.app-header, .mobile-nav)::before,
+:is(.app-header, .mobile-nav)::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: var(--surface-inset);
   z-index: 0;
   pointer-events: none;
-  background: rgba(11, 13, 17, .96);
-  --nav-fade: linear-gradient(var(--fade-direction), transparent, #0002 10px, #0008 22px, #000e 34px, #000 44px);
-  -webkit-mask-image: var(--nav-fade);
-  mask-image: var(--nav-fade);
+  background: rgba(11, 13, 17, .45);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+  -webkit-backdrop-filter: blur(var(--radius));
+  backdrop-filter: blur(var(--radius));
+}
+:is(.app-header, .mobile-nav)::before {
+  --radius: 3px;
+  --fade: linear-gradient(var(--fade-direction), transparent, #0002 12%, #0009 32%, #000e 55%, black);
+}
+:is(.app-header, .mobile-nav)::after {
+  --radius: 8px;
+  --fade: linear-gradient(var(--fade-direction), transparent 16%, #0003 38%, #0009 63%, #000e);
 }
 .app-header > div, .mobile-nav > div {
   position: relative;
   z-index: 1;
-}
-.app-header::before {
-  --fade-direction: to top;
-  bottom: -24px;
-}
-.mobile-nav::before {
-  --fade-direction: to bottom;
-  inset: -44px -.5rem calc(-.625rem - env(safe-area-inset-bottom));
-}
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .app-header::before, .mobile-nav::before {
-    background: rgba(11, 13, 17, .7);
-    -webkit-backdrop-filter: blur(22px) saturate(135%);
-    backdrop-filter: blur(22px) saturate(135%);
-  }
 }
 .glass-nav {
   padding: 4px;
@@ -193,7 +196,7 @@ details.panel > summary:hover { background: #ffffff04; border-radius: inherit; }
 @media (max-width: 639px) {
   .app-main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
   .mobile-nav { bottom: calc(.625rem + env(safe-area-inset-bottom)); }
-  .mobile-nav .glass-nav { border-radius: 32px; background: #1d2026; }
+  .mobile-nav .glass-nav { border-radius: 32px; background: rgba(29,32,38,.9); }
   .mobile-nav a { border-radius: 27px; }
   .mobile-nav span { font-size: clamp(.52rem, 2.45vw, .65rem); letter-spacing: -.035em; }
   .panel { border-radius: 22px; }

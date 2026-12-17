@@ -25,7 +25,7 @@ async function shrinkImage(file: File): Promise<Blob> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function NoteImages({ images, noteId, disabled = false, onChange, onBusy }: { images: NoteImage[]; noteId?: string; disabled?: boolean; onChange?: (update: (images: NoteImage[]) => NoteImage[]) => void; onBusy?: (busy: boolean) => void }) {
+export function NoteImages({ children, images, noteId, disabled = false, onChange, onBusy }: { children?: React.ReactNode; images: NoteImage[]; noteId?: string; disabled?: boolean; onChange?: (update: (images: NoteImage[]) => NoteImage[]) => void; onBusy?: (busy: boolean) => void }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -56,9 +56,17 @@ export function NoteImages({ images, noteId, disabled = false, onChange, onBusy 
     const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
     if (files.length) { event.preventDefault(); void add(files); }
   }}>
-    {onChange && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl" tabIndex={0} aria-label="Bilder zur Notiz hinzufügen">
-      <label className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm text-lime focus-within:ring-1 focus-within:ring-lime ${disabled || uploading ? "opacity-50" : "cursor-pointer"}`}><ImagePlus size={16} aria-hidden="true" />Bilder hinzufügen<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple disabled={disabled || uploading || images.length >= MAX_NOTE_IMAGES} className="sr-only" onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void add(files); }} /></label>
-      {uploading && <p role="status" className="mt-2 text-xs text-lime">Bilder werden vorbereitet und hochgeladen…</p>}
+    {children && <div className="rounded-[20px] border border-line bg-[#04060a]/35 transition focus-within:border-lime/40 focus-within:ring-[3px] focus-within:ring-lime/10">
+      {children}
+      <div className="flex items-center gap-2 px-1.5 pb-1">
+        <label title="Bilder hinzufügen" className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-lime transition hover:bg-white/5 focus-within:ring-1 focus-within:ring-lime has-[:disabled]:cursor-default has-[:disabled]:opacity-40">
+          <ImagePlus size={20} aria-hidden="true" />
+          <input type="file" aria-label="Bilder hinzufügen" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple
+            disabled={!noteId || disabled || uploading || images.length >= MAX_NOTE_IMAGES} className="sr-only"
+            onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void add(files); }} />
+        </label>
+        {uploading && <p role="status" className="text-xs text-lime">Bilder werden hochgeladen…</p>}
+      </div>
     </div>}
     {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}
     {images.length > 0 && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{images.map((image) => <div key={image.id} className="min-w-0 rounded-xl border border-line p-2">
