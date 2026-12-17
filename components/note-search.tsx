@@ -92,7 +92,7 @@ export function NoteSearch({ notes, loading }: { notes: JournalNote[]; loading: 
           {open ? <X size={17} /> : <Sparkles size={19} />}
         </button>
       </div>
-      {open && term && <div className="absolute right-0 top-full z-20 mt-2 max-h-[50dvh] w-96 max-w-full overflow-y-auto rounded-xl border border-line bg-[#101318] p-3 shadow-xl">
+      {open && term && <div className="absolute right-0 top-full z-20 mt-2 max-h-[50dvh] w-96 max-w-full overflow-y-auto rounded-xl border border-line bg-panel/95 p-3 shadow-xl backdrop-blur-xl">
         <p id="search-cost" className="text-xs leading-5 text-zinc-400">Tippen ist kostenlos. Enter oder → sendet Ihre Frage und Notiztexte samt Titeln an Anthropic und nutzt API-Guthaben.</p>
         {error && <p role="alert" className="mt-2 text-xs text-amber-300">{error}</p>}
         {term && <p role="status" className="mt-3 text-xs text-zinc-400">{loading ? "Notizen werden geladen…" : busy ? "Die KI sucht nach passenden Stellen…" : semantic ? hits.length ? `${hits.length} Treffer · ${semantic.length} von der KI ausgewählt` : "Keine passende Notiz gefunden." : exact.length ? `${exact.length} wörtliche Treffer` : "Keine wörtlichen Treffer."}</p>}

@@ -167,16 +167,16 @@ export function NotesBoard() {
   }
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <NoteSearch notes={notes} loading={loading} />
       <form onSubmit={(event) => void save(event)} className="panel space-y-4 p-4 sm:p-6" aria-label="Notiz verfassen">
-        <h2 className="text-sm font-semibold">{draft?.updated_at ? "Notiz bearbeiten" : "Gedanken festhalten"}</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><NotebookPen size={18} className="text-lime" aria-hidden="true" />{draft?.updated_at ? "Notiz bearbeiten" : "Gedanken festhalten"}</h2>
         <label className="block"><span className="label">Titel <span className="normal-case tracking-normal">· optional</span></span>
           <input className="field" maxLength={120} placeholder="Leer lassen – die KI findet einen Titel" value={draft?.title ?? ""} disabled={!draft || busy || uploading}
             onChange={(event) => { if (draft) { keepDraft({ ...draft, title: event.target.value }); setMessage(""); } }} />
         </label>
         <label className="block"><span className="label">Ihre Notiz</span>
-          <textarea ref={textareaRef} className="field !h-auto min-h-48 resize-y py-3 leading-7" rows={7} maxLength={10000} required
+          <textarea ref={textareaRef} className="field !h-auto min-h-48 resize-y py-3 leading-7" rows={6} maxLength={10000} required
             placeholder="Was ist Ihnen eingefallen? Was möchten Sie sich merken?" value={draft?.content ?? ""} disabled={!draft || busy || uploading}
             onChange={(event) => { if (draft) { keepDraft({ ...draft, content: event.target.value }); setMessage(""); } }} />
         </label>
@@ -187,8 +187,8 @@ export function NotesBoard() {
           </button>
           {draft && Boolean(draft.updated_at || draft.title || draft.content || draft.images?.length) && <button type="button" disabled={busy || uploading} onClick={discard} className="min-h-11 px-2 text-xs text-zinc-400 hover:text-white disabled:opacity-50">{draft.updated_at ? "Bearbeitung beenden" : "Entwurf verwerfen"}</button>}
         </div>
-        <p className="text-xs leading-5 text-zinc-500">Entwürfe bleiben auf diesem Gerät erhalten. Gespeicherte Notizen sind auch auf Ihren anderen Geräten verfügbar.</p>
-        <p className="text-xs leading-5 text-zinc-500">Ohne Titel erstellt die KI beim Speichern einen passenden Vorschlag. Titel und Kurzfassungen nutzen Ihr Anthropic-Guthaben und beziehen sich auf den Notiztext.</p>
+        <p className="border-t border-line pt-3 text-xs leading-5 text-zinc-500">Entwürfe bleiben auf diesem Gerät. Gespeicherte Notizen sind auf allen Geräten verfügbar.<br />
+          Bei leerem Titel erstellt die KI einen Vorschlag. KI-Titel und Kurzfassungen nutzen den Notiztext und Ihr Anthropic-Guthaben.</p>
         {storageError && <p role="alert" className="text-xs leading-5 text-amber-400">{storageError}</p>}
       </form>
 

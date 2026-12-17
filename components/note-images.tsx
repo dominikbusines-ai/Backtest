@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Private note image previews use a renewing signed-URL redirect. */
 
+import { ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MAX_IMAGE_BYTES, MAX_NOTE_IMAGES, noteImageSchema, noteImagesSchema, noteImageSrc, type NoteImage } from "@/lib/note-images";
 import { NoteImageEditor, NoteImageMarks } from "@/components/note-image-editor";
@@ -55,9 +56,9 @@ export function NoteImages({ images, noteId, disabled = false, onChange, onBusy 
     const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
     if (files.length) { event.preventDefault(); void add(files); }
   }}>
-    {onChange && <div className="rounded-xl border border-dashed border-line p-3" tabIndex={0} aria-label="Bilder zur Notiz hinzufügen">
-      <label className={`inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm text-lime ${disabled || uploading ? "opacity-50" : "cursor-pointer"}`}>Bilder hinzufügen<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple disabled={disabled || uploading || images.length >= MAX_NOTE_IMAGES} className="sr-only" onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void add(files); }} /></label>
-      <p className="mt-2 text-xs leading-5 text-zinc-500">Bis zu 8 Bilder auswählen oder hier ein Bild aus der Zwischenablage einfügen. Zum Markieren auf das Bild tippen.</p>
+    {onChange && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl" tabIndex={0} aria-label="Bilder zur Notiz hinzufügen">
+      <label className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm text-lime focus-within:ring-1 focus-within:ring-lime ${disabled || uploading ? "opacity-50" : "cursor-pointer"}`}><ImagePlus size={16} aria-hidden="true" />Bilder hinzufügen<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple disabled={disabled || uploading || images.length >= MAX_NOTE_IMAGES} className="sr-only" onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void add(files); }} /></label>
+      <p className="min-w-[min(100%,14rem)] flex-1 text-xs leading-5 text-zinc-500">Bis zu 8 Bilder auswählen oder einfügen. Zum Markieren auf ein Bild tippen.</p>
       {uploading && <p role="status" className="mt-2 text-xs text-lime">Bilder werden vorbereitet und hochgeladen…</p>}
     </div>}
     {error && <p role="alert" className="text-sm text-amber-300">{error}</p>}

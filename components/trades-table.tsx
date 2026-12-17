@@ -89,7 +89,7 @@ export function TradesTable() {
   return <div className="space-y-5">
     <section className="panel p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-3"><div className="flex items-center gap-2 text-sm font-semibold"><Filter className="h-4 w-4 text-lime" /> Filter {active > 0 && <span className="rounded-full bg-lime/10 px-2 py-0.5 text-[10px] text-lime">{active}</span>}</div>{active > 0 && <button onClick={reset} className="flex min-h-11 items-center gap-1 px-1 text-xs text-zinc-500 hover:text-white"><X className="h-3.5 w-3.5" /> zurücksetzen</button>}</div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-9">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(2,minmax(158px,1.2fr))_repeat(7,minmax(0,1fr))]">
         <label><span className="label">Von</span><input className="field" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label><span className="label">Bis</span><input className="field" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <label><span className="label">Typ</span><select className="field" value={tradeMode} onChange={(e) => setTradeMode(e.target.value as TradeMode | "")}><option value="">Alle</option><option value="backtest">Backtest</option><option value="live">Live Trade</option></select></label>
@@ -130,7 +130,7 @@ export function TradesTable() {
         <td className={`px-4 py-4 text-xs font-semibold uppercase ${trade.direction === "long" ? "text-emerald-400" : trade.direction === "short" ? "text-rose-400" : "text-zinc-500"}`}>{trade.direction?.toUpperCase() ?? "—"}</td>
         <td className={`px-4 py-4 font-semibold tabular-nums ${resultTone(trade)}`}>{resultText(trade)}</td>
         <td className="px-4 py-4 tabular-nums text-zinc-400">{trade.planned_rr?.toFixed(2) ?? "—"}</td><td className="px-4 py-4 text-zinc-400">{trade.confidence === null ? "—" : `${trade.confidence}/5`}</td>
-        <td className="px-4 py-4 text-right">{trade.screenshot_signed_url ? <ChartImage lazy src={trade.screenshot_signed_url} alt="Chart" className="ml-auto h-10 w-16 rounded object-cover" /> : addImage(trade)}</td>
+        <td className="px-4 py-4 text-right">{trade.screenshot_signed_url ? <ChartImage lazy src={trade.screenshot_signed_url} alt="Chart" className="ml-auto h-10 w-16 rounded-lg object-cover" /> : addImage(trade)}</td>
         <td className="px-5 py-4 text-right"><div className="flex justify-end gap-2"><Link href={`/trades/${trade.id}/bearbeiten`} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-600 hover:text-white"><Pencil className="h-3.5 w-3.5" /> Bearbeiten</Link><button type="button" onClick={() => void removeTrade(trade)} disabled={deletingId !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`${trade.instrument} löschen`}>{deletingId === trade.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} Löschen</button></div></td>
       </tr>)}{filtered.length === 0 && <tr><td colSpan={9} className="px-5 py-16 text-center text-sm text-zinc-600">Keine Einträge für diese Filter.</td></tr>}</tbody></table></div>
     </section>
