@@ -187,8 +187,6 @@ export function NotesBoard() {
           </button>
           {draft && Boolean(draft.updated_at || draft.title || draft.content || draft.images?.length) && <button type="button" disabled={busy || uploading} onClick={discard} className="min-h-11 px-2 text-xs text-zinc-400 hover:text-white disabled:opacity-50">{draft.updated_at ? "Bearbeitung beenden" : "Entwurf verwerfen"}</button>}
         </div>
-        <p className="border-t border-line pt-3 text-xs leading-5 text-zinc-500">Entwürfe bleiben auf diesem Gerät. Gespeicherte Notizen sind auf allen Geräten verfügbar.<br />
-          Bei leerem Titel erstellt die KI einen Vorschlag. KI-Titel und Kurzfassungen nutzen den Notiztext und Ihr Anthropic-Guthaben.</p>
         {storageError && <p role="alert" className="text-xs leading-5 text-amber-400">{storageError}</p>}
       </form>
 
