@@ -56,9 +56,9 @@ export function NoteImages({ children, images, noteId, disabled = false, onChang
     const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
     if (files.length) { event.preventDefault(); void add(files); }
   }}>
-    {children && <div className="rounded-[20px] border border-line bg-[#04060a]/35 transition focus-within:border-lime/40 focus-within:ring-[3px] focus-within:ring-lime/10">
+    {children && <div className="flex h-56 min-h-40 resize-y flex-col overflow-hidden rounded-[20px] border border-line bg-[#04060a]/35 transition focus-within:border-lime/40 focus-within:ring-[3px] focus-within:ring-lime/10">
       {children}
-      <div className="flex items-center gap-2 px-1.5 pb-1">
+      <div className="flex shrink-0 items-center gap-2 pb-1 pl-1.5 pr-5">
         <label title="Bilder hinzufügen" className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-lime transition hover:bg-white/5 focus-within:ring-1 focus-within:ring-lime has-[:disabled]:cursor-default has-[:disabled]:opacity-40">
           <ImagePlus size={20} aria-hidden="true" />
           <input type="file" aria-label="Bilder hinzufügen" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple

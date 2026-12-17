@@ -179,7 +179,7 @@ export function NotesBoard() {
           <label htmlFor="note-content" className="label">Ihre Notiz</label>
           <NoteImages key={draft?.id} noteId={draft?.id} images={draft?.images ?? []} disabled={busy || needsImages} onBusy={setUploading}
             onChange={(update) => { const current = draftRef.current; if (current) keepDraft({ ...current, images: update(current.images ?? []) }); }}>
-            <textarea id="note-content" ref={textareaRef} className="block min-h-36 w-full resize-y rounded-t-[20px] bg-transparent px-4 pt-3 text-sm leading-7 text-zinc-100 outline-none" rows={5} maxLength={10000} required
+            <textarea id="note-content" ref={textareaRef} className="block min-h-0 w-full flex-1 resize-none rounded-t-[20px] bg-transparent px-4 pt-3 text-sm leading-7 text-zinc-100 outline-none" rows={5} maxLength={10000} required
               value={draft?.content ?? ""} disabled={!draft || busy || uploading}
               onChange={(event) => { if (draft) { keepDraft({ ...draft, content: event.target.value }); setMessage(""); } }} />
           </NoteImages>
