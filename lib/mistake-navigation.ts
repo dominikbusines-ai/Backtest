@@ -10,6 +10,8 @@ export function mistakeReturnTarget(value: string | null) {
 export function mistakeEvidenceHref(href: string, label: string, tradeId?: string) {
   const returnTo = mistakeReturnTarget(`${tradeId ? `/trades/${tradeId}` : "/fehlermuster"}#${mistakeAnchor(label)}`) || "/fehlermuster";
   const url = new URL(href, "https://edgelog.invalid");
+  // Stored reports still reference the former notes homepage.
+  if (url.pathname === "/" && url.hash.startsWith("#note-")) url.pathname = "/notizen";
   url.searchParams.set("return_to", returnTo);
   return `${url.pathname}${url.search}${url.hash}`;
 }

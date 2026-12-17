@@ -33,7 +33,7 @@ type StoredDraft = {
 const DRAFT_STORAGE_PREFIX = "edgelog:trade-draft:v1";
 
 const emptyForm = (): FormState => ({
-  trade_date: today(), trade_time: "", trade_mode: "backtest", instrument: "", timeframe: "1m", direction: "long", entry: "", stop_loss: "",
+  trade_date: today(), trade_time: "", trade_mode: "live", instrument: "", timeframe: "1m", direction: "long", entry: "", stop_loss: "",
   take_profit: "", result_r: "", result_type: "win", confidence: null, context: "", entry_note: "", pre_trade_assessment: "", review_observation: "",
   review_mistake: "", review_invalidation: "", review_illogical: "", mfe: "", mae: "",
 });
@@ -127,6 +127,14 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
         const restoredForm = { ...initialForm, ...draft.form };
         if (!initialTrade) restoredForm.timeframe = "1m";
         const changedDate = draft.manualDate ?? (Array.isArray(draft.touched) && draft.touched.includes("trade_date"));
+        // Old versions cached even untouched forms with yesterday's date and Backtest selected.
+        if (!initialTrade && restoredForm.trade_mode === "backtest" && !changedDate &&
+            !draft.screenshot?.path && !draft.screenshot?.fileName && !draft.screenshot?.preview &&
+            !draft.selected?.length && (Object.keys(initialForm) as (keyof FormState)[]).every(
+              (key) => key === "trade_date" || key === "trade_mode" || restoredForm[key] === initialForm[key]
+            )) {
+          restoredForm.trade_mode = "live";
+        }
         setManualDate(Boolean(initialTrade || (changedDate && restoredForm.trade_date)));
         setForm(restoredForm);
         if (Array.isArray(draft.selected)) setSelected(draft.selected.filter((value): value is string => typeof value === "string"));
@@ -255,10 +263,8 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_370px]">
       <div className="space-y-6">
         <section className="panel p-4 sm:p-5 lg:p-6">
-          <h2 className="text-sm font-semibold">Pre-Trade-Bewertung <span className="font-normal text-zinc-600">· optional</span></h2>
-          <p className="mt-1 text-xs text-zinc-500">Vor dem Entry festhalten: Welche Bestätigungen benötigen Sie für Ihre Trendannahme?</p>
-          <label className="mt-4 block">
-            <span className="label">Was brauche ich, damit ich vom Trend überzeugt bin?</span>
+          <label className="block">
+            <span className="mb-3 block text-base font-semibold">Pre-Trade-Bewertung</span>
             <textarea className="field min-h-40 resize-y py-3" maxLength={5000} value={form.pre_trade_assessment} onChange={(event) => update("pre_trade_assessment", event.target.value)} />
           </label>
         </section>
@@ -269,14 +275,14 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
           <button type="button" onClick={() => inputRef.current?.click()} disabled={blocked} className={`relative z-10 flex min-h-52 w-full flex-col items-center justify-center p-5 text-center sm:p-8 ${(preview || screenshotPath) ? "pt-20 sm:pt-20" : ""}`}>
             <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-ink/90 text-zinc-400">{uploading ? <Loader2 className="h-5 w-5 animate-spin text-lime" /> : <ImagePlus className="h-5 w-5" />}</span>
             <span className="text-base font-semibold">{uploading ? "Bild wird hochgeladen…" : fileName || (initialTrade ? "Screenshot ersetzen" : "Chart Screenshot hochladen")}</span>
-            <span className="mt-2 text-xs text-zinc-500">PNG, JPG oder WebP ablegen · große Bilder werden optimiert</span>
+            <span className="mt-2 text-xs text-zinc-500">PNG, JPG, WebP</span>
           </button>
           <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void handleFile(file); }} />
         </div>
 
         <section className="panel p-4 sm:p-5 lg:p-6">
           <div className="mb-5"><p className="text-sm font-semibold">Trade-Daten</p></div>
-          <div className="mb-5"><span className="label">Art des Eintrags</span><div className="segments">{(["backtest", "live"] as const).map((value) => <button key={value} type="button" aria-pressed={form.trade_mode === value} onClick={() => update("trade_mode", value)} className={`rounded-lg px-3 py-3 text-left transition ${form.trade_mode === value ? "text-lime" : "text-zinc-500 hover:text-zinc-300"}`}><span className="block text-xs font-bold">{value === "backtest" ? "Backtest" : "Live Trade"}</span><span className="mt-1 block text-[10px] font-normal text-zinc-600">{value === "backtest" ? "Simulierter Trade" : "Echter Trade"}</span></button>)}</div></div>
+          <div className="mb-5"><div className="segments">{(["backtest", "live"] as const).map((value) => <button key={value} type="button" aria-pressed={form.trade_mode === value} onClick={() => update("trade_mode", value)} className={`rounded-lg px-3 py-3 text-left transition ${form.trade_mode === value ? "text-lime" : "text-zinc-500 hover:text-zinc-300"}`}><span className="block text-xs font-bold">{value === "backtest" ? "Backtest" : "Live Trade"}</span></button>)}</div></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label><span className="label">Datum</span><input className="field" type="date" value={form.trade_date} onChange={(e) => update("trade_date", e.target.value)} /></label>
             <label><span className="label">Uhrzeit</span><input className="field" type="time" value={form.trade_time} onChange={(e) => update("trade_time", e.target.value)} /></label>
@@ -293,7 +299,7 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
         </section>
 
         <section className="panel p-4 sm:p-5 lg:p-6">
-          <div className="mb-5"><p className="text-sm font-semibold">Nachträgliche Auswertung <span className="font-normal text-zinc-600">· optional</span></p><p className="mt-1 text-xs text-zinc-600">Eigene Erkenntnisse werden später gesammelt in der Analyse angezeigt.</p></div>
+          <div className="mb-5"><p className="text-sm font-semibold">Nachträgliche Auswertung</p></div>
           <div className={`grid gap-4 ${noTrade ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
             <label><span className="label">Was ist aufgefallen?</span><textarea className="field min-h-32 resize-y py-3" maxLength={5000} value={form.review_observation} onChange={(e) => update("review_observation", e.target.value)} /></label>
             {noTrade ? <label><span className="label">Was erschien unlogisch?</span><textarea className="field min-h-32 resize-y py-3" maxLength={5000} value={form.review_illogical} onChange={(e) => update("review_illogical", e.target.value)} /></label> : <><label><span className="label">Was wurde missachtet?</span><textarea className="field min-h-32 resize-y py-3" maxLength={5000} value={form.review_mistake} onChange={(e) => update("review_mistake", e.target.value)} /></label><label><span className="label">Was entkräftet den Entry?</span><textarea className="field min-h-32 resize-y py-3" maxLength={5000} value={form.review_invalidation} onChange={(e) => update("review_invalidation", e.target.value)} /></label></>}
@@ -304,7 +310,7 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
       </div>
 
       <aside className="space-y-6 xl:sticky xl:top-24 xl:self-start">
-        <section className="panel p-4 sm:p-5"><p className="mb-4 text-sm font-semibold">Notizen</p><label><span className="label">Marktkontext <i className="normal-case tracking-normal">optional</i></span><textarea className="field min-h-32 resize-y py-3" value={form.context} onChange={(e) => update("context", e.target.value)} /></label><label className="mt-4 block"><span className="label">{noTrade ? "Warum kein Entry" : "Warum Entry?"} <i className="normal-case tracking-normal">optional</i></span><textarea className="field min-h-24 resize-y py-3" value={form.entry_note} onChange={(e) => update("entry_note", e.target.value)} /></label></section>
+        <section className="panel p-4 sm:p-5"><p className="mb-4 text-sm font-semibold">Notizen</p><label><span className="label">Marktkontext</span><textarea className="field min-h-32 resize-y py-3" value={form.context} onChange={(e) => update("context", e.target.value)} /></label><label className="mt-4 block"><span className="label">{noTrade ? "Warum kein Entry" : "Warum Entry?"}</span><textarea className="field min-h-24 resize-y py-3" value={form.entry_note} onChange={(e) => update("entry_note", e.target.value)} /></label></section>
         <section className="panel p-4 sm:p-5"><label className={noTrade ? "opacity-40" : ""}><span className="label">Tatsächliches Ergebnis in R</span><input className="field text-lg font-bold disabled:cursor-not-allowed" disabled={noTrade} type="number" step="any" value={form.result_r} onChange={(e) => update("result_r", e.target.value)} /></label></section>
         {incomplete && !uploading && <div role="alert" className="rounded-xl border border-amber-400/30 p-3 text-xs leading-5 text-amber-200">
           Bild noch nicht hochgeladen. Bitte erneut auswählen oder die Auswahl aufheben.
@@ -318,7 +324,7 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
         </div>}
         {message && <div role="status" className={`rounded-xl border p-3 text-xs ${message.type === "ok" ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-400" : "border-rose-500/20 bg-rose-500/5 text-rose-400"}`}>{message.text}</div>}
         <button type="button" onClick={() => void save()} disabled={blocked || incomplete} className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-lime text-sm font-extrabold text-ink transition hover:bg-[#c5ff5b] disabled:cursor-not-allowed disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{initialTrade ? "Änderungen speichern" : noTrade ? "Kein Trade speichern" : form.trade_mode === "live" ? "Live Trade speichern" : "Backtest speichern"}</button>
-        <p className="text-center text-[11px] leading-5 text-zinc-500">{form.trade_mode === "live" ? "Nach dem Speichern öffnet sich der Trade mit automatischer KI-Fehlerprüfung (Anthropic API-Guthaben)." : !initialTrade ? "Nach dem Speichern ist das Formular direkt bereit." : ""}</p>
+        {form.trade_mode === "live" && <p className="text-center text-[11px] leading-5 text-zinc-500">Automatische KI-Fehlerprüfung mit Anthropic-Guthaben.</p>}
       </aside>
     </div>
   );

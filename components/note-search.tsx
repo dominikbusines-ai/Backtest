@@ -70,7 +70,7 @@ export function NoteSearch({ notes, loading }: { notes: JournalNote[]; loading: 
   }, [open]);
 
   return <div ref={container} onKeyDown={(event) => { if (open && event.key === "Escape") close(); }}>
-    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lime">Startseite</p>
+    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lime">Notizbuch</p>
     <div className="relative mt-1 flex h-11 items-center justify-between">
       <h1 className={`text-2xl font-bold tracking-tight sm:text-3xl ${open ? "invisible sm:visible" : ""}`}>Meine Notizen</h1>
       <div className={`absolute right-0 flex h-11 max-w-full items-center overflow-hidden rounded-full bg-white/[0.06] shadow-sm ring-1 ring-inset ring-white/10 backdrop-blur-xl transition-[width,box-shadow,background-color] duration-300 ease-out focus-within:ring-white/25 motion-reduce:transition-none ${open ? "w-[300px]" : "w-11 hover:bg-white/10"}`}>

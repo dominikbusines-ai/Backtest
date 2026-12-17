@@ -3,7 +3,7 @@
   "name": "EdgeLog",
   "short_name": "EdgeLog",
   "lang": "de",
-  "start_url": "/trades",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "theme_color": "#080a0d",

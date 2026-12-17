@@ -18,7 +18,7 @@ test("Trade and note evidence preserve their destination and the exact return pa
   const label = "Zu früher Entry / ohne Bestätigung?";
   for (const href of [`/trades/${id}`, `/#note-${id}`]) {
     const result = new URL(navigation.mistakeEvidenceHref(href, label), "https://example.test");
-    assert.equal(`${result.pathname}${result.hash}`, href);
+    assert.equal(`${result.pathname}${result.hash}`, href.replace("/#note-", "/notizen#note-"));
     assert.equal(result.searchParams.get("return_to"), `/fehlermuster#${navigation.mistakeAnchor(label)}`);
     assert.equal(navigation.mistakeReturnTarget(result.searchParams.get("return_to")), result.searchParams.get("return_to"));
   }

@@ -1,12 +1,11 @@
 import { AppShell } from "@/components/app-shell";
-import { NotesBoard } from "@/components/notes-board";
+import { BacktestForm } from "@/components/backtest-form";
 
-export default function HomePage() {
+export default function TradePage() {
   return (
     <AppShell>
-      <div className="mx-auto max-w-3xl">
-        <NotesBoard />
-      </div>
+      <h1 className="mb-5 text-2xl font-bold tracking-tight sm:text-3xl">Trade erfassen</h1>
+      <BacktestForm />
     </AppShell>
   );
 }

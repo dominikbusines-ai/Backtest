@@ -4,12 +4,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { EvidenceReturnLink } from "@/components/evidence-return-link";
-import { BarChart3, ClipboardPlus, House, ListChecks, Table2 } from "lucide-react";
+import { BarChart3, ClipboardPlus, NotebookPen, ListChecks, Table2 } from "lucide-react";
 
 const nav = [
-  { href: "/", label: "Start", icon: House },
-  { href: "/backtest", label: "Backtest", icon: ClipboardPlus },
-  { href: "/trades", label: "Trades", icon: Table2 },
+  { href: "/", label: "Trade", icon: ClipboardPlus },
+  { href: "/trades", label: "Journal", icon: Table2 },
+  { href: "/notizen", label: "Notizen", icon: NotebookPen },
   { href: "/analyse", label: "Analyse", icon: BarChart3 },
   { href: "/fehlermuster", label: "Fehlermuster", icon: ListChecks },
 ];
