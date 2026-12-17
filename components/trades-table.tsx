@@ -1,11 +1,13 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- Private Screenshots werden über kurzlebige signierte URLs geladen. */
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Filter, Image as ImageIcon, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
+import { Filter, ImagePlus, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import type { Direction, ResultType, Trade, TradeMode } from "@/lib/types";
 import { TradeImageGallery } from "@/components/trade-image-gallery";
+
+import { ChartImage } from "@/components/trade-image-viewer";
+import { chartSrc, optimizeImage, uploadChart } from "@/lib/trade-screenshot";
 
 const formatDate = (date: string) => new Intl.DateTimeFormat("de-DE").format(new Date(`${date}T12:00:00`));
 const resultText = (trade: Trade) => trade.result_type === "no_trade" ? "Kein Trade" : trade.result_r === null ? "—" : `${trade.result_r > 0 ? "+" : ""}${trade.result_r.toFixed(2)}R`;
@@ -15,6 +17,8 @@ export function TradesTable() {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attaching, setAttaching] = useState<string | null>(null);
+  const [imageError, setImageError] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [instrument, setInstrument] = useState("");
@@ -43,6 +47,26 @@ export function TradesTable() {
   const instruments = [...new Set(trades.map((trade) => trade.instrument))].sort();
   const active = [from, to, tradeMode, instrument, direction, result, confidence, context, minRr].filter(Boolean).length;
   function reset() { setFrom(""); setTo(""); setTradeMode(""); setInstrument(""); setDirection(""); setResult(""); setConfidence(""); setContext(""); setMinRr(""); }
+
+  async function attach(trade: Trade, file?: File) {
+    if (!file || attaching || trade.screenshot_url) return;
+    setAttaching(trade.id); setImageError("");
+    try {
+      const path = await uploadChart(await optimizeImage(file), trade.id);
+      setTrades((rows) => rows.map((row) => row.id === trade.id ? { ...row, screenshot_url: path, screenshot_signed_url: chartSrc(path) } : row));
+    } catch (reason) { setImageError(reason instanceof Error ? reason.message : "Bild konnte nicht ergänzt werden."); }
+    finally { setAttaching(null); }
+  }
+
+  function addImage(trade: Trade) {
+    return <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs text-lime focus-within:ring-1 focus-within:ring-lime">
+      {attaching === trade.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+      {attaching === trade.id ? "Lädt…" : "Bild ergänzen"}
+      <input type="file" className="sr-only" aria-label={`Bild ergänzen für ${trade.instrument} am ${formatDate(trade.trade_date)} ${trade.trade_time?.slice(0,5) ?? ""}`} disabled={!!attaching} accept="image/png,image/jpeg,image/webp" onChange={(event) => {
+        const file = event.target.files?.[0]; event.target.value = ""; void attach(trade, file);
+      }} />
+    </label>;
+  }
 
   async function removeTrade(trade: Trade) {
     if (!window.confirm(`${trade.instrument} vom ${formatDate(trade.trade_date)} endgültig löschen?`)) return;
@@ -80,15 +104,17 @@ export function TradesTable() {
 
     {deleteError && <div role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-xs text-rose-400">{deleteError}</div>}
 
+    {imageError && <p role="alert" className="sticky top-16 z-20 rounded-lg bg-ink p-3 text-sm text-amber-300">{imageError}</p>}
     <TradeImageGallery trades={filtered} />
 
     <section className="space-y-3 md:hidden" aria-label="Trades als Karten">
       <div className="flex items-center justify-between px-1"><p className="text-sm font-semibold">{filtered.length} {filtered.length === 1 ? "Eintrag" : "Einträge"}</p><p className="text-xs text-zinc-600">{trades.length !== filtered.length ? `${trades.length} gesamt` : "Neueste zuerst"}</p></div>
       {filtered.map((trade) => <article key={trade.id} className="panel overflow-hidden">
         <Link href={`/trades/${trade.id}`} className="block p-4">
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${trade.trade_mode === "live" ? "bg-sky-500/10 text-sky-400" : "bg-zinc-800 text-zinc-500"}`}>{trade.trade_mode === "live" ? "Live" : "Backtest"}</span><span className="text-xs text-zinc-600">{formatDate(trade.trade_date)}{trade.trade_time ? ` · ${trade.trade_time.slice(0,5)}` : ""}</span></div><p className="mt-3 truncate text-lg font-bold text-zinc-100">{trade.instrument}</p></div>{trade.screenshot_signed_url ? <img src={trade.screenshot_signed_url} alt="Chart" className="h-16 w-24 shrink-0 rounded-lg object-cover" /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-ink"><ImageIcon className="h-5 w-5 text-zinc-700" /></span>}</div>
+          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${trade.trade_mode === "live" ? "bg-sky-500/10 text-sky-400" : "bg-zinc-800 text-zinc-500"}`}>{trade.trade_mode === "live" ? "Live" : "Backtest"}</span><span className="text-xs text-zinc-600">{formatDate(trade.trade_date)}{trade.trade_time ? ` · ${trade.trade_time.slice(0,5)}` : ""}</span></div><p className="mt-3 truncate text-lg font-bold text-zinc-100">{trade.instrument}</p></div>{trade.screenshot_signed_url ? <ChartImage lazy src={trade.screenshot_signed_url} alt="Chart" className="h-16 w-24 shrink-0 rounded-lg object-cover" /> : <span className="text-xs text-zinc-500">Kein Bild</span>}</div>
           <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4"><div><span className="label">Richtung</span><p className={`text-xs font-bold ${trade.direction === "long" ? "text-emerald-400" : trade.direction === "short" ? "text-rose-400" : "text-zinc-500"}`}>{trade.direction?.toUpperCase() ?? "—"}</p></div><div><span className="label">Ergebnis</span><p className={`text-sm font-bold tabular-nums ${resultTone(trade)}`}>{resultText(trade)}</p></div><div><span className="label">R:R</span><p className="text-sm font-semibold tabular-nums text-zinc-400">{trade.planned_rr?.toFixed(2) ?? "—"}</p></div></div>
         </Link>
+        {!trade.screenshot_url && <div className="border-t border-line px-2">{addImage(trade)}</div>}
         <div className="grid grid-cols-2 border-t border-line"><Link href={`/trades/${trade.id}/bearbeiten`} className="flex min-h-12 items-center justify-center gap-2 border-r border-line text-xs font-semibold text-zinc-300"><Pencil className="h-4 w-4" /> Bearbeiten</Link><button type="button" onClick={() => void removeTrade(trade)} disabled={deletingId !== null} className="flex min-h-12 items-center justify-center gap-2 text-xs font-semibold text-rose-400 disabled:opacity-50">{deletingId === trade.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Löschen</button></div>
       </article>)}
       {filtered.length === 0 && <div className="panel px-4 py-14 text-center text-sm text-zinc-600">Keine Einträge für diese Filter.</div>}
@@ -104,7 +130,7 @@ export function TradesTable() {
         <td className={`px-4 py-4 text-xs font-semibold uppercase ${trade.direction === "long" ? "text-emerald-400" : trade.direction === "short" ? "text-rose-400" : "text-zinc-500"}`}>{trade.direction?.toUpperCase() ?? "—"}</td>
         <td className={`px-4 py-4 font-semibold tabular-nums ${resultTone(trade)}`}>{resultText(trade)}</td>
         <td className="px-4 py-4 tabular-nums text-zinc-400">{trade.planned_rr?.toFixed(2) ?? "—"}</td><td className="px-4 py-4 text-zinc-400">{trade.confidence === null ? "—" : `${trade.confidence}/5`}</td>
-        <td className="px-4 py-4 text-right">{trade.screenshot_signed_url ? <img src={trade.screenshot_signed_url} alt="Chart" className="ml-auto h-10 w-16 rounded object-cover" /> : <ImageIcon className="ml-auto h-4 w-4 text-zinc-700" />}</td>
+        <td className="px-4 py-4 text-right">{trade.screenshot_signed_url ? <ChartImage lazy src={trade.screenshot_signed_url} alt="Chart" className="ml-auto h-10 w-16 rounded object-cover" /> : addImage(trade)}</td>
         <td className="px-5 py-4 text-right"><div className="flex justify-end gap-2"><Link href={`/trades/${trade.id}/bearbeiten`} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-600 hover:text-white"><Pencil className="h-3.5 w-3.5" /> Bearbeiten</Link><button type="button" onClick={() => void removeTrade(trade)} disabled={deletingId !== null} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/20 px-3 py-2 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/5 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`${trade.instrument} löschen`}>{deletingId === trade.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />} Löschen</button></div></td>
       </tr>)}{filtered.length === 0 && <tr><td colSpan={9} className="px-5 py-16 text-center text-sm text-zinc-600">Keine Einträge für diese Filter.</td></tr>}</tbody></table></div>
     </section>

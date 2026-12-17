@@ -1,4 +1,5 @@
-import { requireSupabase, signScreenshot } from "@/lib/supabase-server";
+import { requireSupabase } from "@/lib/supabase-server";
+import { chartSrc } from "@/lib/trade-screenshot";
 import { assertInstrument } from "@/lib/instruments";
 import type { Tag, Trade, TradeInput } from "@/lib/types";
 
@@ -28,11 +29,11 @@ export async function listTrades(): Promise<Trade[]> {
     if (tag) tradeTags.set(link.trade_id as string, [...(tradeTags.get(link.trade_id as string) ?? []), tag]);
   }
 
-  return Promise.all(trades.map(async (trade) => ({
+  return trades.map((trade) => ({
     ...trade,
     tags: tradeTags.get(trade.id) ?? [],
-    screenshot_signed_url: await signScreenshot(trade.screenshot_url),
-  })));
+    screenshot_signed_url: trade.screenshot_url ? chartSrc(trade.screenshot_url) : null,
+  }));
 }
 
 export async function getTrade(id: string): Promise<Trade | null> {
@@ -61,7 +62,7 @@ export async function createTrade(input: TradeInput): Promise<string> {
   return data.id as string;
 }
 
-export async function updateTrade(id: string, input: TradeInput) {
+export async function updateTrade(id: string, input: TradeInput, removeScreenshot = false) {
   const supabase = requireSupabase();
   const { data: existing, error: readError } = await supabase.from("trades").select("trade_mode,instrument").eq("id", id).single();
   if (readError) throw readError;
@@ -70,7 +71,10 @@ export async function updateTrade(id: string, input: TradeInput) {
   // Tags are retired from the UI. Never replace existing links from an old or
   // empty client snapshot; this also protects links added after loading a draft.
   void tag_ids;
-  const { error } = await supabase.from("trades").update(trade).eq("id", id);
+  // An old draft with an empty path must never unlink an existing chart.
+  const { screenshot_url, ...fields } = trade;
+  const changes = screenshot_url || removeScreenshot ? trade : fields;
+  const { error } = await supabase.from("trades").update(changes).eq("id", id);
   if (error) throw error;
 }
 

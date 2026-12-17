@@ -1,11 +1,11 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- Private charts retain their original proportions. */
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { galleryIndex, swipeStep } from "@/lib/trade-gallery";
+import { ChartImage } from "@/components/trade-image-viewer";
 
 export type GalleryImage = { id: string; src: string; alt: string; caption?: string; href?: string };
 
@@ -14,7 +14,7 @@ function GalleryPicture({ image }: { image: GalleryImage }) {
   const [loading, setLoading] = useState(true);
   return <>
     {loading && !failed && <p role="status" className="absolute text-sm text-zinc-400">Bild wird geladen…</p>}
-    {failed ? <p role="alert" className="max-w-sm p-5 text-center text-sm text-amber-300">Dieses Bild konnte nicht geladen werden. Sie können weiterblättern oder die Seite neu laden.</p> : <img src={image.src} alt={image.alt} draggable={false} onLoad={() => setLoading(false)} onError={() => { setFailed(true); setLoading(false); }} className={`h-full w-full object-contain ${loading ? "invisible" : ""}`} />}
+    {failed ? <div role="alert" className="p-5 text-center text-sm text-amber-300">Bild konnte nicht geladen werden.<button className="mx-auto block min-h-11 text-lime" type="button" onClick={() => { setFailed(false); setLoading(true); }}>Erneut laden</button></div> : <ChartImage src={image.src} alt={image.alt} onLoad={() => setLoading(false)} onFailure={() => { setFailed(true); setLoading(false); }} className={`h-full w-full object-contain ${loading ? "invisible" : ""}`} />}
   </>;
 }
 

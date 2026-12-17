@@ -15,8 +15,9 @@ export async function GET(_: Request, { params }: Params) {
 
 export async function PATCH(request: Request, { params }: Params) {
   try {
-    const input = tradeInputSchema.parse(await request.json());
-    await updateTrade((await params).id, input);
+    const body = await request.json();
+    const input = tradeInputSchema.parse(body);
+    await updateTrade((await params).id, input, body.remove_screenshot === true);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Trade konnte nicht aktualisiert werden." }, { status: 400 });

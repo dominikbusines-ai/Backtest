@@ -22,6 +22,7 @@ for (const [label, submittedTags] of [["empty", []], ["stale", ["old-tag"]], ["d
     const savedTrade = { id: "trade-1", trade_mode: "backtest", instrument: "MNQ SEP26", created_at: "2026-09-01T12:00:00Z", review_observation: "Original" };
     const calls = [];
     const data = load("lib/trade-data.ts", {
+      "@/lib/trade-screenshot": {},
       "@/lib/instruments": instruments,
       "@/lib/supabase-server": { requireSupabase: () => ({ from: (table) => {
         calls.push(table);
@@ -48,6 +49,7 @@ for (const [label, submittedTags] of [["empty", []], ["stale", ["old-tag"]], ["d
 test("Saving an older new draft retains its previously selected tag IDs", async () => {
   const inserts = [];
   const data = load("lib/trade-data.ts", {
+    "@/lib/trade-screenshot": {},
     "@/lib/instruments": instruments,
     "@/lib/supabase-server": { requireSupabase: () => ({ from: (table) => ({
       insert: (values) => {

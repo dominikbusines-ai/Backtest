@@ -88,6 +88,9 @@ export async function POST(request: Request) {
     const analysis = response.parsed_output;
     if (!analysis) throw new Error("Anthropic hat keine auswertbare Antwort geliefert.");
 
+    // Current clients have already uploaded the screenshot independently.
+    if (form.get("analysis_only") === "true") return NextResponse.json(analysis);
+
     const supabase = requireSupabase();
     const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${extension}`;

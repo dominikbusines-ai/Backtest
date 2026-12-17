@@ -9,7 +9,7 @@ function descendants(node) {
   if (Array.isArray(node)) return node.flatMap(descendants);
   return [node, ...descendants(node.props?.children)];
 }
-async function simulateSave({ mode, edit = false, success = true, brokenStorage = false }) {
+async function simulateSave({ mode, edit = false, success = true, brokenStorage = false, screenshot = { path: "", preview: "", fileName: "" } }) {
   const calls = [], pushes = [], states = [];
   const source = readFileSync(new URL("../components/backtest-form.tsx", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
@@ -22,7 +22,8 @@ async function simulateSave({ mode, edit = false, success = true, brokenStorage 
     } },
     "next/navigation": { useRouter: () => ({ push: (url) => pushes.push(url), refresh: () => {} }) },
     "lucide-react": {},
-    "@/components/pending-screenshot-provider": { usePendingScreenshot: () => ({ screenshot: { path: "", preview: "", fileName: "" }, setScreenshot: () => {}, clearScreenshot: () => {} }) },
+    "@/components/pending-screenshot-provider": { usePendingScreenshot: () => ({ screenshot, setScreenshot: () => {}, clearScreenshot: () => {} }) },
+    "@/lib/trade-screenshot": { chartSrc: (path) => "/api/trades/images?path=" + path },
     "@/components/trade-image-viewer": {},
     "@/lib/instruments": { instrumentOptions: () => ["MNQZ26", "MNQ SEP26"], selectedInstrument: (form) => form.instrument },
   };
@@ -55,6 +56,15 @@ test("Failed save never navigates to or starts an AI check", async () => {
   const result = await simulateSave({ mode: "live", success: false });
   assert.equal(result.pushes.length, 0); assert.equal(result.calls.length, 1);
   assert.ok(result.states.some((state) => state?.text === "Save failed"));
+});
+test("A local preview or interrupted upload cannot silently be saved as a missing image", async () => {
+  for (const preview of ["blob:local-file", ""]) {
+    const result = await simulateSave({ mode: "live", screenshot: { preview, fileName: "chart.png", path: "" } });
+    assert.equal(result.calls.length, 0);
+    assert.equal(result.pushes.length, 0);
+  }
+  const saved = await simulateSave({ mode: "live", screenshot: { preview: "blob:old", fileName: "chart.png", path: "stored.png" } });
+  assert.equal(JSON.parse(saved.calls[0].body).screenshot_url, "stored.png");
 });
 test("Backtest save retains existing workflow and never starts automatic AI", async () => {
   const result = await simulateSave({ mode: "backtest" });

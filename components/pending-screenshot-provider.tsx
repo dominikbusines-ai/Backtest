@@ -6,6 +6,7 @@ export type PendingScreenshot = {
   path: string;
   preview: string;
   fileName: string;
+  removed?: boolean;
 };
 
 const emptyScreenshot: PendingScreenshot = { path: "", preview: "", fileName: "" };

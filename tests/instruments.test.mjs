@@ -60,7 +60,7 @@ test("Editing saved trades preserves their actual contract, but does not allow a
 
 test("Screenshot API passes exactly the mode-specific enum to Anthropic without extra unions", async () => {
   let captured;
-  let aiCalls = 0;
+  let aiCalls = 0, uploads = 0;
   class FakeAnthropic {
     messages = { parse: async (request) => { captured = request; aiCalls++; return { parsed_output: { instrument: null } }; } };
   }
@@ -70,7 +70,7 @@ test("Screenshot API passes exactly the mode-specific enum to Anthropic without 
     "@anthropic-ai/sdk/helpers/json-schema": { jsonSchemaOutputFormat: (schema) => schema },
     "@/lib/instruments": instruments,
     "@/lib/supabase-server": { requireSupabase: () => ({ storage: { from: () => ({
-      upload: async () => ({ error: null }), createSignedUrl: async () => ({ data: { signedUrl: "https://example.invalid/test" } }),
+      upload: async () => { uploads++; return { error: null }; }, createSignedUrl: async () => ({ data: { signedUrl: "https://example.invalid/test" } }),
     }) } }) },
   });
   const oldKey = process.env.ANTHROPIC_API_KEY;
@@ -79,6 +79,7 @@ test("Screenshot API passes exactly the mode-specific enum to Anthropic without 
     for (const mode of ["live", "backtest"]) {
       const body = new FormData();
       body.append("trade_mode", mode);
+      if (mode === "live") body.append("analysis_only", "true");
       body.append("image", new File(["synthetic test image"], "test.png", { type: "image/png" }));
       const response = await route.POST(new Request("https://example.invalid/api/analyze", { method: "POST", body }));
       assert.equal(response.status, 200);
@@ -90,6 +91,7 @@ test("Screenshot API passes exactly the mode-specific enum to Anthropic without 
     const invalidBody = new FormData(); invalidBody.append("trade_mode", "invalid");
     assert.equal((await route.POST(new Request("https://example.invalid/api/analyze", { method: "POST", body: invalidBody }))).status, 400);
     assert.equal(aiCalls, 2);
+    assert.equal(uploads, 1, "Only legacy clients upload through the AI route");
   } finally {
     if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY;
     else process.env.ANTHROPIC_API_KEY = oldKey;

@@ -1,11 +1,11 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- Vorschauen nutzen lokale Blob- und kurzlebige signierte URLs. */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, Sparkles, X } from "lucide-react";
 import { usePendingScreenshot, type PendingScreenshot } from "@/components/pending-screenshot-provider";
-import { TradeImageViewer } from "@/components/trade-image-viewer";
+import { chartSrc, optimizeImage, uploadChart } from "@/lib/trade-screenshot";
+import { TradeImageViewer, ChartImage } from "@/components/trade-image-viewer";
 import { instrumentForMode, instrumentOptions, selectedInstrument, SEPTEMBER_ROLLOVER } from "@/lib/instruments";
 import type { AnalysisResult, Direction, ResultType, Trade, TradeInput, TradeMode } from "@/lib/types";
 
@@ -53,19 +53,6 @@ const formKeys = new Set(Object.keys(emptyForm()) as (keyof FormState)[]);
 const isFormKey = (value: unknown): value is keyof FormState => typeof value === "string" && formKeys.has(value as keyof FormState);
 const enteredFormKeys = (state: FormState) => new Set((Object.keys(state) as (keyof FormState)[]).filter((key) => state[key] !== "" && state[key] !== null));
 
-async function optimizeImage(file: File): Promise<File> {
-  if (file.size <= 4 * 1024 * 1024) return file;
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-  if (!blob) throw new Error("Bild konnte nicht vorbereitet werden.");
-  return new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" });
-}
-
 export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -100,6 +87,10 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
   });
   const [isDragging, setDragging] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const uploadRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => uploadRequest.current?.abort(), []);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
   const [addingTag, setAddingTag] = useState(false);
@@ -108,7 +99,10 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
   const [touchedFields, setTouchedFields] = useState<Set<keyof FormState>>(() => initialTrade ? enteredFormKeys(initialForm) : new Set());
   const touchedFieldsRef = useRef(touchedFields);
   const screenshot = initialTrade ? editedScreenshot : pendingScreenshot;
-  const { path: screenshotPath, preview, fileName } = screenshot;
+  const { path: screenshotPath, fileName } = screenshot;
+  const preview = screenshotPath ? chartSrc(screenshotPath) : screenshot.preview;
+  const incomplete = !screenshotPath && Boolean(fileName || preview);
+  const blocked = uploading || analyzing || saving;
 
   function updateScreenshot(update: Partial<PendingScreenshot>) {
     if (initialTrade) setEditedScreenshot((current) => ({ ...current, ...update }));
@@ -117,7 +111,8 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
 
   function removeScreenshot() {
     if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
-    if (initialTrade) setEditedScreenshot({ path: "", preview: "", fileName: "" });
+    setPendingFile(null);
+    if (initialTrade) setEditedScreenshot({ path: "", preview: "", fileName: "", removed: true });
     else clearPendingScreenshot();
     if (inputRef.current) inputRef.current.value = "";
     setMessage(null);
@@ -147,8 +142,15 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
         if (typeof draft.addingTag === "boolean") setAddingTag(draft.addingTag);
         if (typeof draft.newTag === "string") setNewTag(draft.newTag);
         if (draft.screenshot && typeof draft.screenshot.path === "string" && typeof draft.screenshot.preview === "string" && typeof draft.screenshot.fileName === "string") {
-          if (initialTrade) setEditedScreenshot(draft.screenshot);
-          else setPendingScreenshot(draft.screenshot);
+          const saved = draft.screenshot;
+          if (saved.path) saved.preview = chartSrc(saved.path);
+          else if (saved.preview.startsWith("blob:")) {
+            saved.fileName ||= "Screenshot";
+            saved.preview = "";
+          }
+          if (initialTrade) {
+            if (saved.path || saved.fileName || saved.removed || !initialTrade.screenshot_url) setEditedScreenshot(saved);
+          } else setPendingScreenshot(saved);
         }
       }
       setDraftHydrated(true);
@@ -168,7 +170,8 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
       addingTag,
       newTag,
     };
-    window.localStorage.setItem(draftKey, JSON.stringify(draft));
+    try { window.localStorage.setItem(draftKey, JSON.stringify(draft)); }
+    catch { /* An unavailable draft cache must not interrupt a successful upload. */ }
   }, [addingTag, detected, draftHydrated, draftKey, form, newTag, screenshot, selected, touchedFields]);
 
   const noTrade = form.result_type === "no_trade";
@@ -196,25 +199,47 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
   }
 
   async function handleFile(file?: File) {
-    if (!file) return;
-    if (!(["image/png", "image/jpeg", "image/webp"].includes(file.type))) { setMessage({ type: "error", text: "Bitte PNG, JPG oder WebP auswählen." }); return; }
+    if (!file || blocked || uploadRequest.current) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) { setMessage({ type: "error", text: "Bitte PNG, JPG oder WebP auswählen." }); return; }
+    const controller = new AbortController();
+    uploadRequest.current = controller;
+    setPendingFile(file);
     if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
     const localPreview = URL.createObjectURL(file);
-    setAnalyzing(true); setMessage(null); updateScreenshot({ path: "", fileName: file.name, preview: localPreview });
+    setUploading(true); setMessage(null);
+    updateScreenshot({ path: "", fileName: file.name || "Screenshot", preview: localPreview, removed: false });
+    let uploaded = false;
     try {
       const optimized = await optimizeImage(file);
-      const body = new FormData(); body.append("image", optimized); body.append("trade_mode", form.trade_mode);
-      const response = await fetch("/api/analyze", { method: "POST", body });
+      if (controller.signal.aborted) return;
+      const path = await uploadChart(optimized, undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      uploaded = true;
+      setPendingFile(null);
+      updateScreenshot({ path, preview: chartSrc(path) });
+      URL.revokeObjectURL(localPreview);
+      setUploading(false);
+      setAnalyzing(true);
+      const body = new FormData();
+      body.append("image", optimized); body.append("trade_mode", form.trade_mode);
+      body.append("analysis_only", "true");
+      const response = await fetch("/api/analyze", { method: "POST", body, signal: controller.signal });
+      if (!response.ok) throw new Error("Analyse fehlgeschlagen.");
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Analyse fehlgeschlagen.");
-      applyAnalysis(data as AnalysisResult, localPreview);
-      setMessage({ type: "ok", text: "Screenshot analysiert. Bitte erkannte Werte kurz prüfen." });
+      if (controller.signal.aborted) return;
+      applyAnalysis(data as AnalysisResult);
+      setMessage({ type: "ok", text: "Screenshot hochgeladen und analysiert. Bitte erkannte Werte kurz prüfen." });
     } catch (error) {
-      setMessage({ type: "error", text: error instanceof Error ? error.message : "Analyse fehlgeschlagen." });
-    } finally { setAnalyzing(false); }
+      if (!controller.signal.aborted) setMessage({ type: "error", text: uploaded
+        ? "Bild hochgeladen. Die KI konnte es nicht auswerten. Sie können die Werte selbst eintragen und mit Bild speichern."
+        : error instanceof Error ? error.message : "Bild konnte nicht hochgeladen werden." });
+    } finally {
+      uploadRequest.current = null;
+      if (!controller.signal.aborted) { setUploading(false); setAnalyzing(false); }
+    }
   }
 
-  function applyAnalysis(data: AnalysisResult, localPreview: string) {
+  function applyAnalysis(data: AnalysisResult) {
     const recognized = new Set<string>();
     setForm((current) => {
       const next = { ...current };
@@ -237,11 +262,11 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
       }
       return next;
     });
-    if (data.screenshotUrl) URL.revokeObjectURL(localPreview);
-    setDetected(recognized); updateScreenshot({ path: data.screenshotPath, preview: data.screenshotUrl || localPreview });
+    setDetected(recognized);
   }
 
   async function save() {
+    if (blocked || uploadRequest.current || incomplete) return;
     if (!form.trade_date || !form.instrument.trim()) { setMessage({ type: "error", text: "Datum und Instrument sind erforderlich." }); return; }
     const instrument = selectedInstrument(form, initialTrade);
     if (!instrument) { setMessage({ type: "error", text: "Bitte ein Instrument aus der Liste auswählen." }); return; }
@@ -258,7 +283,7 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
       screenshot_url: screenshotPath || null, mfe: num(form.mfe), mae: num(form.mae), tag_ids: selected,
     };
     try {
-      const response = await fetch(initialTrade ? `/api/trades/${initialTrade.id}` : "/api/trades", { method: initialTrade ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch(initialTrade ? `/api/trades/${initialTrade.id}` : "/api/trades", { method: initialTrade ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, remove_screenshot: screenshot.removed === true }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error);
       try { window.localStorage.removeItem(draftKey); } catch { /* A successful save must not fail because browser storage is unavailable. */ }
       if (body.trade_mode === "live") {
@@ -295,16 +320,16 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
           </label>
         </section>
         <div onDragEnter={(e) => { e.preventDefault(); setDragging(true); }} onDragOver={(e) => e.preventDefault()} onDragLeave={() => setDragging(false)} onDrop={(e) => { e.preventDefault(); setDragging(false); void handleFile(e.dataTransfer.files[0]); }} className={`panel relative min-h-52 overflow-hidden border-dashed transition ${isDragging ? "border-lime bg-lime/[0.04]" : "hover:border-lime/40"}`}>
-          {preview && <img src={preview} alt="Ausgewählter Chart-Screenshot" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
+          {preview && <ChartImage src={preview} alt="Ausgewählter Chart-Screenshot" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
           {preview && <div className="absolute left-3 top-3 z-20"><TradeImageViewer src={preview} alt="Ausgewählter Chart-Screenshot" compact /></div>}
-          {(preview || screenshotPath) && <button type="button" onClick={removeScreenshot} disabled={analyzing} className="absolute right-3 top-3 z-20 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-500/30 bg-ink/90 px-3 py-2 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Screenshot entfernen"><X className="h-3.5 w-3.5" /> Entfernen</button>}
-          <button type="button" onClick={() => inputRef.current?.click()} disabled={analyzing} className={`relative z-10 flex min-h-52 w-full flex-col items-center justify-center p-5 text-center sm:p-8 ${(preview || screenshotPath) ? "pt-20 sm:pt-20" : ""}`}>
-            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-ink/90 text-zinc-400">{analyzing ? <Loader2 className="h-5 w-5 animate-spin text-lime" /> : <ImagePlus className="h-5 w-5" />}</span>
-            <span className="text-base font-semibold">{analyzing ? "Screenshot wird analysiert…" : fileName || (initialTrade ? "Screenshot ersetzen" : "Chart Screenshot hochladen")}</span>
+          {(preview || screenshotPath || fileName) && <button type="button" onClick={removeScreenshot} disabled={blocked} className="absolute right-3 top-3 z-20 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rose-500/30 bg-ink/90 px-3 py-2 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-50" aria-label="Screenshot entfernen"><X className="h-3.5 w-3.5" /> Entfernen</button>}
+          <button type="button" onClick={() => inputRef.current?.click()} disabled={blocked} className={`relative z-10 flex min-h-52 w-full flex-col items-center justify-center p-5 text-center sm:p-8 ${(preview || screenshotPath) ? "pt-20 sm:pt-20" : ""}`}>
+            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-ink/90 text-zinc-400">{uploading || analyzing ? <Loader2 className="h-5 w-5 animate-spin text-lime" /> : <ImagePlus className="h-5 w-5" />}</span>
+            <span className="text-base font-semibold">{uploading ? "Bild wird hochgeladen…" : analyzing ? "Bild hochgeladen · KI analysiert…" : fileName || (initialTrade ? "Screenshot ersetzen" : "Chart Screenshot hochladen")}</span>
             <span className="mt-2 text-xs text-zinc-500">PNG, JPG oder WebP ablegen · große Bilder werden optimiert</span>
             <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-lime/10 px-3 py-1.5 text-[11px] font-semibold text-lime"><Sparkles className="h-3 w-3" /> Ausschließlich sichtbare Daten</span>
           </button>
-          <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => void handleFile(event.target.files?.[0])} />
+          <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void handleFile(file); }} />
         </div>
 
         <section className="panel p-4 sm:p-5 lg:p-6">
@@ -339,8 +364,18 @@ export function BacktestForm({ initialTrade }: { initialTrade?: Trade }) {
       <aside className="space-y-6 xl:sticky xl:top-24 xl:self-start">
         <section className="panel p-4 sm:p-5"><p className="mb-4 text-sm font-semibold">Notizen</p><label><span className="label">Marktkontext <i className="normal-case tracking-normal">optional</i></span><textarea className="field min-h-32 resize-y py-3" value={form.context} onChange={(e) => update("context", e.target.value)} placeholder="5m bearish, Verkaufsdruck flacht ab…" /></label><label className="mt-4 block"><span className="label">{noTrade ? "Warum kein Entry" : "Warum Entry?"} <i className="normal-case tracking-normal">optional</i></span><textarea className="field min-h-24 resize-y py-3" value={form.entry_note} onChange={(e) => update("entry_note", e.target.value)} placeholder={noTrade ? "Warum wurde bewusst kein Entry genommen?" : "Kurze Notiz zum Entry"} /></label></section>
         <section className="panel p-4 sm:p-5"><label className={noTrade ? "opacity-40" : ""}><span className="label">Tatsächliches Ergebnis in R{marker("result_r")}</span><input className="field text-lg font-bold disabled:cursor-not-allowed" disabled={noTrade} type="number" step="any" placeholder="z. B. 1.82 oder -1" value={form.result_r} onChange={(e) => update("result_r", e.target.value)} /></label></section>
+        {incomplete && !uploading && <div role="alert" className="rounded-xl border border-amber-400/30 p-3 text-xs leading-5 text-amber-200">
+          Bild noch nicht hochgeladen. Bitte erneut auswählen oder die Auswahl aufheben.
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className="min-h-11 font-semibold text-lime" onClick={() => pendingFile ? void handleFile(pendingFile) : inputRef.current?.click()}>{pendingFile ? "Upload wiederholen" : "Bild auswählen"}</button>
+            <button type="button" className="min-h-11 underline" onClick={() => {
+              removeScreenshot();
+              if (initialTrade?.screenshot_url) setEditedScreenshot({ path: initialTrade.screenshot_url, preview: chartSrc(initialTrade.screenshot_url), fileName: "" });
+            }}>{initialTrade?.screenshot_url ? "Bisheriges Bild behalten" : "Ohne Bild fortfahren"}</button>
+          </div>
+        </div>}
         {message && <div role="status" className={`rounded-xl border p-3 text-xs ${message.type === "ok" ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-400" : "border-rose-500/20 bg-rose-500/5 text-rose-400"}`}>{message.text}</div>}
-        <button type="button" onClick={() => void save()} disabled={saving || analyzing} className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-lime text-sm font-extrabold text-ink transition hover:bg-[#c5ff5b] disabled:cursor-not-allowed disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{initialTrade ? "Änderungen speichern" : noTrade ? "Kein Trade speichern" : form.trade_mode === "live" ? "Live Trade speichern" : "Backtest speichern"}</button>
+        <button type="button" onClick={() => void save()} disabled={blocked || incomplete} className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-lime text-sm font-extrabold text-ink transition hover:bg-[#c5ff5b] disabled:cursor-not-allowed disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{initialTrade ? "Änderungen speichern" : noTrade ? "Kein Trade speichern" : form.trade_mode === "live" ? "Live Trade speichern" : "Backtest speichern"}</button>
         <p className="text-center text-[11px] leading-5 text-zinc-500">{form.trade_mode === "live" ? "Nach dem Speichern öffnet sich der Trade mit automatischer KI-Fehlerprüfung (Anthropic API-Guthaben)." : !initialTrade ? "Nach dem Speichern ist das Formular direkt bereit." : ""}</p>
       </aside>
     </div>
