@@ -31,7 +31,7 @@ test("Backtests always retain the requested September labels", () => {
   }
 });
 
-test("Mode changes, AI results and restored new drafts preserve the micro product", () => {
+test("Mode changes and restored new drafts preserve the micro product", () => {
   assert.equal(instrumentForMode("MES SEP26", "live", before), "MESU26");
   assert.equal(instrumentForMode("MNQU26", "backtest", after), "MNQ SEP26");
   assert.equal(selectedInstrument({ trade_mode: "live", instrument: "MESU26" }, undefined, after), "MESZ26");
@@ -58,42 +58,8 @@ test("Editing saved trades preserves their actual contract, but does not allow a
   }
 });
 
-test("Screenshot API passes exactly the mode-specific enum to Anthropic without extra unions", async () => {
-  let captured;
-  let aiCalls = 0, uploads = 0;
-  class FakeAnthropic {
-    messages = { parse: async (request) => { captured = request; aiCalls++; return { parsed_output: { instrument: null } }; } };
-  }
-  const route = load("app/api/analyze/route.ts", {
-    "next/server": { NextResponse: { json: (data, init) => Response.json(data, init) } },
-    "@anthropic-ai/sdk": FakeAnthropic,
-    "@anthropic-ai/sdk/helpers/json-schema": { jsonSchemaOutputFormat: (schema) => schema },
-    "@/lib/instruments": instruments,
-    "@/lib/supabase-server": { requireSupabase: () => ({ storage: { from: () => ({
-      upload: async () => { uploads++; return { error: null }; }, createSignedUrl: async () => ({ data: { signedUrl: "https://example.invalid/test" } }),
-    }) } }) },
-  });
-  const oldKey = process.env.ANTHROPIC_API_KEY;
-  process.env.ANTHROPIC_API_KEY = "test-only-not-a-real-key";
-  try {
-    for (const mode of ["live", "backtest"]) {
-      const body = new FormData();
-      body.append("trade_mode", mode);
-      if (mode === "live") body.append("analysis_only", "true");
-      body.append("image", new File(["synthetic test image"], "test.png", { type: "image/png" }));
-      const response = await route.POST(new Request("https://example.invalid/api/analyze", { method: "POST", body }));
-      assert.equal(response.status, 200);
-      assert.deepEqual(captured.output_config.format.properties.instrument.enum, [...instrumentOptions(mode), null]);
-      const countUnions = (value) => !value || typeof value !== "object" ? 0 :
-        (Array.isArray(value.type) || value.anyOf ? 1 : 0) + Object.values(value).reduce((sum, child) => sum + countUnions(child), 0);
-      assert.ok(countUnions(captured.output_config.format) <= 16);
-    }
-    const invalidBody = new FormData(); invalidBody.append("trade_mode", "invalid");
-    assert.equal((await route.POST(new Request("https://example.invalid/api/analyze", { method: "POST", body: invalidBody }))).status, 400);
-    assert.equal(aiCalls, 2);
-    assert.equal(uploads, 1, "Only legacy clients upload through the AI route");
-  } finally {
-    if (oldKey === undefined) delete process.env.ANTHROPIC_API_KEY;
-    else process.env.ANTHROPIC_API_KEY = oldKey;
-  }
+test("Legacy screenshot analysis is disabled even for cached clients", async () => {
+  const route = load("app/api/analyze/route.ts");
+  const response = await route.POST(new Request("https://example.invalid/api/analyze", { method: "POST" }));
+  assert.equal(response.status, 410);
 });

@@ -50,25 +50,6 @@ export type TradeInput = Omit<Trade, "id" | "created_at" | "tags" | "screenshot_
   tag_ids: string[];
 };
 
-export type AnalysisResult = {
-  instrument: string | null;
-  date: string | null;
-  time: string | null;
-  timeframe: string | null;
-  direction: Direction | null;
-  entry: number | null;
-  stopLoss: number | null;
-  takeProfit: number | null;
-  riskReward: number | null;
-  resultType: ResultType | null;
-  resultR: number | null;
-  detectedObservations: string[];
-  detectedZones: string[];
-  confidence: Record<string, number>;
-  screenshotPath: string;
-  screenshotUrl: string;
-};
-
 export type Stats = {
   trades: number;
   noTrades: number;

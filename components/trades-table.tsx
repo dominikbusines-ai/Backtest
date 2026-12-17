@@ -97,8 +97,8 @@ export function TradesTable() {
         <label><span className="label">Richtung</span><select className="field" value={direction} onChange={(e) => setDirection(e.target.value as Direction | "")}><option value="">Alle</option><option value="long">Long</option><option value="short">Short</option></select></label>
         <label><span className="label">Ergebnis</span><select className="field" value={result} onChange={(e) => setResult(e.target.value as ResultType | "")}><option value="">Alle</option><option value="win">Gewinn</option><option value="loss">Verlust</option><option value="breakeven">Break-even</option><option value="no_trade">Kein Trade</option></select></label>
         <label><span className="label">Confidence</span><select className="field" value={confidence} onChange={(e) => setConfidence(e.target.value)}><option value="">Alle</option>{[1,2,3,4,5].map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label><span className="label">Min. R:R</span><input className="field" type="number" min="0" step="0.1" value={minRr} onChange={(e) => setMinRr(e.target.value)} placeholder="z. B. 2" /></label>
-        <label><span className="label">Kontext</span><span className="relative block"><Search className="absolute left-3 top-3.5 h-3.5 w-3.5 text-zinc-700" /><input className="field pl-9" value={context} onChange={(e) => setContext(e.target.value)} placeholder="Suchtext" /></span></label>
+        <label><span className="label">Min. R:R</span><input className="field" type="number" min="0" step="0.1" value={minRr} onChange={(e) => setMinRr(e.target.value)} /></label>
+        <label><span className="label">Kontext</span><span className="relative block"><Search className="absolute left-3 top-3.5 h-3.5 w-3.5 text-zinc-700" /><input className="field pl-9" value={context} onChange={(e) => setContext(e.target.value)} /></span></label>
       </div>
     </section>
 

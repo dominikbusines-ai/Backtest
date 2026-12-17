@@ -172,12 +172,12 @@ export function NotesBoard() {
       <form onSubmit={(event) => void save(event)} className="panel space-y-4 p-4 sm:p-6" aria-label="Notiz verfassen">
         <h2 className="flex items-center gap-2 font-semibold"><NotebookPen size={18} className="text-lime" aria-hidden="true" />{draft?.updated_at ? "Notiz bearbeiten" : "Gedanken festhalten"}</h2>
         <label className="block"><span className="label">Titel <span className="normal-case tracking-normal">· optional</span></span>
-          <input className="field" maxLength={120} placeholder="Leer lassen – die KI findet einen Titel" value={draft?.title ?? ""} disabled={!draft || busy || uploading}
+          <input className="field" maxLength={120} value={draft?.title ?? ""} disabled={!draft || busy || uploading}
             onChange={(event) => { if (draft) { keepDraft({ ...draft, title: event.target.value }); setMessage(""); } }} />
         </label>
         <label className="block"><span className="label">Ihre Notiz</span>
           <textarea ref={textareaRef} className="field !h-auto min-h-48 resize-y py-3 leading-7" rows={6} maxLength={10000} required
-            placeholder="Was ist Ihnen eingefallen? Was möchten Sie sich merken?" value={draft?.content ?? ""} disabled={!draft || busy || uploading}
+            value={draft?.content ?? ""} disabled={!draft || busy || uploading}
             onChange={(event) => { if (draft) { keepDraft({ ...draft, content: event.target.value }); setMessage(""); } }} />
         </label>
         {needsImages ? <p className="text-xs text-zinc-500">Bilder des Entwurfs werden geladen…</p> : draft && <NoteImages key={draft.id} noteId={draft.id} images={draft.images ?? []} disabled={busy} onBusy={setUploading} onChange={(update) => { const current = draftRef.current; if (current) keepDraft({ ...current, images: update(current.images ?? []) }); }} />}

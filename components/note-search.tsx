@@ -79,7 +79,7 @@ export function NoteSearch({ notes, loading }: { notes: JournalNote[]; loading: 
           onSubmit={(event) => { event.preventDefault(); void search(); }}>
           <input ref={input} type="text" enterKeyHint="search" aria-label="Gespeicherte Notizen durchsuchen" aria-describedby={term ? "search-cost" : undefined}
             className="min-w-0 flex-1 bg-transparent pl-4 text-base outline-none placeholder:text-zinc-400 sm:text-sm"
-            maxLength={400} placeholder="KI-Suche in Notizen" value={query}
+            maxLength={400} placeholder="KI-Suche" value={query}
             onChange={(event) => { cancel(); setQuery(event.target.value); setError(""); setResult(null); }} />
           <button type="submit" aria-label="KI-Suche starten" title="KI-Suche starten" disabled={!term || busy || loading || !notes.length || !!semantic}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lime transition-colors hover:text-white disabled:text-zinc-500">

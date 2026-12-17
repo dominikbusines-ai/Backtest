@@ -48,6 +48,8 @@ for (const edit of [false, true]) {
     const result = await simulateSave({ mode: "live", edit, brokenStorage: true });
     assert.equal(result.calls.length, 1);
     assert.equal(result.calls[0].method, edit ? "PATCH" : "POST");
+    const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+    assert.equal(JSON.parse(result.calls[0].body).trade_date, edit ? "2026-11-07" : today);
     assert.match(result.pushes[0], new RegExp(`^/trades/${tradeId}\\?mistake_check=[a-f0-9-]{36}$`));
     assert.ok(!result.states.some((state) => state?.type === "error"));
   });

@@ -1,6 +1,6 @@
 # EdgeLog — Trading Backtesting
 
-Minimalistische Next.js-Web-App zur schnellen Erfassung und statistischen Auswertung von Backtest-Trades. Ein Chart-Screenshot kann serverseitig durch Anthropic Claude ausgelesen werden; unsichere Werte bleiben leer und alle erkannten Werte sind bearbeitbar.
+Minimalistische Next.js-Web-App zur schnellen Erfassung und statistischen Auswertung von Backtest-Trades. Chart-Screenshots werden ohne KI-Analyse gespeichert.
 
 ## Funktionen
 
@@ -18,7 +18,7 @@ Minimalistische Next.js-Web-App zur schnellen Erfassung und statistischen Auswer
 - Tags sind aus der aktiven Oberfläche entfernt (Erfassung, Trades, Details, Analyse und Einstellungen); die Tag-Verwaltungskomponente wird nicht mehr eingebunden. Tag-Tabellen, Kategorien, API-Routen und gespeicherte Verknüpfungen bleiben erhalten. Trade-Bearbeitungen ändern `trade_tags` nicht mehr, auch bei leeren oder veralteten `tag_ids`. Bereits vorhandene Entwürfe neuer Trades behalten ihre Tag-IDs; die Bild-KI ordnet keine Tags mehr automatisch zu. Statistiken berücksichtigen alle Einträge des gewählten Modus ohne Tag-Filter. Schutzprüfungen: `node --test tests/tag-preservation.test.mjs`.
 
 - Instrumentauswahl: Backtests ausschließlich `MNQ SEP26` / `MES SEP26`; neue Live-Einträge bis 13.09.2026 `MNQU26` / `MESU26`, ab 14.09.2026, 00:00 Europe/Berlin, automatisch `MNQZ26` / `MESZ26`. Grundlage: [CME Roll Dates](https://www.cmegroup.com/trading/equity-index/rolldates.html), September-Verfall am 18.09.2026. Dies implementiert diesen einen September-Rollover, keine weiteren Quartale.
-- Die Instrumentliste gilt auch für das KI-Ausgabeschema und die serverseitige Speicherung. Bestehende Trades behalten beim Bearbeiten ihren gespeicherten Kontrakt; neue Auswahlmöglichkeiten folgen der aktuellen Liste. Offene und wiederhergestellte neue Entwürfe werden nach Produkt (MNQ/MES) angepasst. Prüfungen: `node --test tests/instruments.test.mjs`.
+- Die Instrumentliste gilt für die serverseitige Speicherung. Bestehende Trades behalten beim Bearbeiten ihren gespeicherten Kontrakt; neue Auswahlmöglichkeiten folgen der aktuellen Liste. Offene und wiederhergestellte neue Entwürfe werden nach Produkt (MNQ/MES) angepasst. Prüfungen: `node --test tests/instruments.test.mjs`.
 
 - Schlichte Startseite für allgemeine Notizen: optionaler Titel, Bearbeiten/Löschen, lokale Entwurfssicherung und Speicherung in Supabase
 - Notizen können bis zu acht Bilder enthalten. „Bilder hinzufügen“ oder Einfügen aus der Zwischenablage im Bildbereich; Antippen öffnet die Großansicht mit Stift, Pfeil, Rechteck, drei Farben und Rückgängig. „Fertig“ übernimmt Markierungen in den Entwurf, „Notiz speichern“ sichert sie geräteübergreifend. Auch bestehende Notizen lassen sich ergänzen; Bilder und Markierungen bleiben nach Navigation erhalten.
@@ -30,7 +30,7 @@ Minimalistische Next.js-Web-App zur schnellen Erfassung und statistischen Auswer
 - Schnelle Trade-Erfassung mit Drag-and-Drop-Screenshot
 - Kennzeichnung jedes Eintrags als Backtest oder echter Live Trade
 - Optionale Pre-Trade-Bewertung: eigene Bedingungen für die Trendüberzeugung, mit Entwurfssicherung und Anzeige in den Trade-Details
-- Strukturierte KI-Extraktion ohne Bewertung des Trades
+- Manuelle Trade-Eingabe mit aktuellem Berliner Datum. Manuell geänderte Daten bleiben im Entwurf erhalten.
 - Eigener „Kein Trade“-Modus für bewusst ausgelassene Entries und unlogische Setups
 - Automatische Berechnung des geplanten Risk-to-Reward
 - Trade-Tabelle mit Zeitraum-, Instrument-, Richtungs-, Ergebnis-, Confidence-, Kontext- und R:R-Filtern
@@ -102,10 +102,7 @@ ANTHROPIC_API_KEY=IHR_ANTHROPIC_API_KEY
 ANTHROPIC_VISION_MODEL=claude-haiku-4-5
 ```
 
-`ANTHROPIC_VISION_MODEL` ist optional. Das gewählte Modell muss Bildeingaben und strukturierte Ausgaben unterstützen.
-
-Die Analyse ist ausdrücklich auf sichtbare Datenerfassung beschränkt. Nicht zuverlässig erkennbare Angaben werden als `null` zurückgegeben. Die KI bewertet weder Setup noch Entry.
-Nicht erkannte Confidence-Werte werden mit `0` ausgegeben, damit das strukturierte Schema innerhalb der Anthropic-Grenzen bleibt.
+Anthropic wird nur für Textfunktionen verwendet. Screenshots werden nicht an Anthropic gesendet.
 
 ## 4. Starten und prüfen
 
@@ -137,7 +134,7 @@ Das MVP ist als persönliche Single-User-App ohne eigenes Login ausgelegt. Die A
 
 - Screenshots liegen in einem privaten Bucket.
 - Die App erzeugt nur kurzlebige signierte URLs zur Anzeige.
-- Bilder werden vor der Analyse clientseitig verkleinert, wenn sie zu groß sind.
+- Bilder werden vor dem Upload clientseitig verkleinert, wenn sie zu groß sind.
 - Der Anthropic-Aufruf und der Supabase-Upload erfolgen serverseitig.
 - In Git werden `.env` und `.env.local` ignoriert.
 
