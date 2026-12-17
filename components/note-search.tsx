@@ -73,23 +73,25 @@ export function NoteSearch({ notes, loading }: { notes: JournalNote[]; loading: 
     <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lime">Startseite</p>
     <div className="relative mt-1 flex h-11 items-center justify-between">
       <h1 className={`text-2xl font-bold tracking-tight sm:text-3xl ${open ? "invisible sm:visible" : ""}`}>Meine Notizen</h1>
-      <form id="note-search" role="search" inert={!open}
-        className={`absolute right-12 flex h-11 w-64 max-w-[calc(100%-3rem)] origin-right items-center rounded-xl border border-line bg-[#0a0c10] transition duration-200 focus-within:border-lime/50 motion-reduce:transition-none ${open ? "scale-x-100 opacity-100" : "pointer-events-none scale-x-0 opacity-0"}`}
-        onSubmit={(event) => { event.preventDefault(); void search(); }}>
-        <input ref={input} type="search" aria-label="Gespeicherte Notizen durchsuchen" aria-describedby={term ? "search-cost" : undefined}
-          className="min-w-0 flex-1 bg-transparent pl-3 text-base outline-none placeholder:text-zinc-500 sm:text-sm"
-          maxLength={400} placeholder="KI-Suche in Notizen" value={query}
-          onChange={(event) => { cancel(); setQuery(event.target.value); setError(""); setResult(null); }} />
-        <button type="submit" aria-label="KI-Suche starten" title="KI-Suche starten" disabled={!term || busy || loading || !notes.length || !!semantic}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lime hover:bg-lime/10 disabled:opacity-40">
-          {busy ? <Loader2 size={17} className="animate-spin" /> : <ArrowRight size={18} />}
+      <div className={`absolute right-0 flex h-11 max-w-full items-center overflow-hidden rounded-full bg-white/[0.06] shadow-sm ring-1 ring-inset ring-white/10 backdrop-blur-xl transition-[width,box-shadow,background-color] duration-300 ease-out focus-within:ring-white/25 motion-reduce:transition-none ${open ? "w-[300px]" : "w-11 hover:bg-white/10"}`}>
+        <form id="note-search" role="search" inert={!open}
+          className={`flex min-w-0 flex-1 items-center transition-opacity duration-150 motion-reduce:transition-none ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          onSubmit={(event) => { event.preventDefault(); void search(); }}>
+          <input ref={input} type="text" enterKeyHint="search" aria-label="Gespeicherte Notizen durchsuchen" aria-describedby={term ? "search-cost" : undefined}
+            className="min-w-0 flex-1 bg-transparent pl-4 text-base outline-none placeholder:text-zinc-400 sm:text-sm"
+            maxLength={400} placeholder="KI-Suche in Notizen" value={query}
+            onChange={(event) => { cancel(); setQuery(event.target.value); setError(""); setResult(null); }} />
+          <button type="submit" aria-label="KI-Suche starten" title="KI-Suche starten" disabled={!term || busy || loading || !notes.length || !!semantic}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lime transition-colors hover:text-white disabled:text-zinc-500">
+            {busy ? <Loader2 size={17} className="animate-spin" /> : <ArrowRight size={18} />}
+          </button>
+        </form>
+        <button ref={toggle} type="button" aria-expanded={open} aria-controls="note-search" aria-label={open ? "Suche schließen" : "Notizen mit KI durchsuchen"} title={open ? "Suche schließen" : "KI-Suche"}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${open ? "text-zinc-400 hover:text-white" : "text-lime"}`}
+          onClick={() => { if (open) close(); else { setOpen(true); requestAnimationFrame(() => input.current?.focus()); } }}>
+          {open ? <X size={17} /> : <Sparkles size={19} />}
         </button>
-      </form>
-      <button ref={toggle} type="button" aria-expanded={open} aria-controls="note-search" aria-label={open ? "Suche schließen" : "Notizen mit KI durchsuchen"} title={open ? "Suche schließen" : "KI-Suche"}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white/[0.025] text-lime transition hover:border-lime/50"
-        onClick={() => { if (open) close(); else { setOpen(true); requestAnimationFrame(() => input.current?.focus()); } }}>
-        {open ? <X size={19} /> : <Sparkles size={19} />}
-      </button>
+      </div>
       {open && term && <div className="absolute right-0 top-full z-20 mt-2 max-h-[50dvh] w-96 max-w-full overflow-y-auto rounded-xl border border-line bg-[#101318] p-3 shadow-xl">
         <p id="search-cost" className="text-xs leading-5 text-zinc-400">Tippen ist kostenlos. Enter oder → sendet Ihre Frage und Notiztexte samt Titeln an Anthropic und nutzt API-Guthaben.</p>
         {error && <p role="alert" className="mt-2 text-xs text-amber-300">{error}</p>}
