@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, Loader2, Sparkles, X } from "lucide-react";
 import { literalHits, type NoteHit } from "@/lib/note-search";
 import type { JournalNote } from "@/lib/note-schema";
 
@@ -52,41 +52,64 @@ export function NoteSearch({ notes, loading }: { notes: JournalNote[]; loading: 
       if (request.current === controller) { request.current = null; setBusy(false); }
     }
   }
-  return <div onKeyDown={(event) => { if (open && event.key === "Escape") close(); }}>
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: Event) {
+      if (event.target instanceof Node && !container.current?.contains(event.target)) {
+        cancel();
+        setOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
+
+  return <div ref={container} onKeyDown={(event) => { if (open && event.key === "Escape") close(); }}>
     <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-lime">Startseite</p>
-    <div className="mt-1 flex items-center justify-between gap-2">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Meine Notizen</h1>
+    <div className="relative mt-1 flex h-11 items-center justify-between">
+      <h1 className={`text-2xl font-bold tracking-tight sm:text-3xl ${open ? "invisible sm:visible" : ""}`}>Meine Notizen</h1>
+      <form id="note-search" role="search" inert={!open}
+        className={`absolute right-12 flex h-11 w-64 max-w-[calc(100%-3rem)] origin-right items-center rounded-xl border border-line bg-[#0a0c10] transition duration-200 focus-within:border-lime/50 motion-reduce:transition-none ${open ? "scale-x-100 opacity-100" : "pointer-events-none scale-x-0 opacity-0"}`}
+        onSubmit={(event) => { event.preventDefault(); void search(); }}>
+        <input ref={input} type="search" aria-label="Gespeicherte Notizen durchsuchen" aria-describedby={term ? "search-cost" : undefined}
+          className="min-w-0 flex-1 bg-transparent pl-3 text-base outline-none placeholder:text-zinc-500 sm:text-sm"
+          maxLength={400} placeholder="KI-Suche in Notizen" value={query}
+          onChange={(event) => { cancel(); setQuery(event.target.value); setError(""); setResult(null); }} />
+        <button type="submit" aria-label="KI-Suche starten" title="KI-Suche starten" disabled={!term || busy || loading || !notes.length || !!semantic}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lime hover:bg-lime/10 disabled:opacity-40">
+          {busy ? <Loader2 size={17} className="animate-spin" /> : <ArrowRight size={18} />}
+        </button>
+      </form>
       <button ref={toggle} type="button" aria-expanded={open} aria-controls="note-search" aria-label={open ? "Suche schließen" : "Notizen mit KI durchsuchen"} title={open ? "Suche schließen" : "KI-Suche"}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-white/[0.025] text-lime transition hover:border-lime/50"
         onClick={() => { if (open) close(); else { setOpen(true); requestAnimationFrame(() => input.current?.focus()); } }}>
-        {open ? <X size={19} /> : <Search size={19} />}
+        {open ? <X size={19} /> : <Sparkles size={19} />}
       </button>
-    </div>
-    <p className="mt-1 text-sm text-zinc-500">Platz für Einfälle, Erkenntnisse und alles, was Sie festhalten möchten.</p>
-    <div id="note-search" hidden={!open} className="panel mt-4 p-3 sm:p-4">
-      <form role="search" className="flex min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
-        <input ref={input} type="search" aria-label="Gespeicherte Notizen durchsuchen" className="field min-w-0 flex-1" maxLength={400} placeholder="Wann bin ich zu früh eingestiegen?" value={query}
-          onChange={(event) => { cancel(); setQuery(event.target.value); setError(""); setResult(null); }} />
-        <button type="submit" disabled={!term || busy || loading || !notes.length || !!semantic} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-lime px-3 text-xs font-bold text-ink disabled:opacity-50">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} KI-Suche
-        </button>
-      </form>
-      <p className="mt-2 text-xs leading-5 text-zinc-500">Beim Tippen suchen Sie kostenlos nach Wörtern. Die KI-Suche sendet Ihre Frage und gespeicherte Notiztexte samt Titeln an Anthropic und nutzt API-Guthaben.</p>
-      {error && <p role="alert" className="mt-2 text-xs text-amber-300">{error}</p>}
-      {term && <p role="status" className="mt-3 text-xs text-zinc-400">{loading ? "Notizen werden geladen…" : busy ? "Die KI sucht nach passenden Stellen…" : semantic ? hits.length ? `${hits.length} Treffer · ${semantic.length} von der KI ausgewählt` : "Keine passende Notiz gefunden." : exact.length ? `${exact.length} wörtliche Treffer` : "Keine wörtlichen Treffer."}</p>}
-      {hits.length > 0 && <div className="mt-2 max-h-[42dvh] divide-y divide-line overflow-y-auto">
-        {hits.map((hit) => <button key={hit.id} type="button" className="block min-h-11 w-full rounded-md px-2 py-3 text-left hover:bg-white/5" onClick={() => {
-          const note = document.getElementById(`note-${hit.id}`);
-          if (note instanceof HTMLDetailsElement) {
-            note.open = true;
-            note.querySelector("summary")?.focus({ preventScroll: true });
-            note.scrollIntoView({ block: "start" });
-          }
-        }}>
-          <span className="block truncate text-sm font-semibold text-lime">{byId.get(hit.id)?.title || "Ohne Titel"}</span>
-          <span className="mt-1 block break-words text-xs leading-5 text-zinc-300">{hit.excerpt}</span>
-        </button>)}
+      {open && term && <div className="absolute right-0 top-full z-20 mt-2 max-h-[50dvh] w-96 max-w-full overflow-y-auto rounded-xl border border-line bg-[#101318] p-3 shadow-xl">
+        <p id="search-cost" className="text-xs leading-5 text-zinc-400">Tippen ist kostenlos. Enter oder → sendet Ihre Frage und Notiztexte samt Titeln an Anthropic und nutzt API-Guthaben.</p>
+        {error && <p role="alert" className="mt-2 text-xs text-amber-300">{error}</p>}
+        {term && <p role="status" className="mt-3 text-xs text-zinc-400">{loading ? "Notizen werden geladen…" : busy ? "Die KI sucht nach passenden Stellen…" : semantic ? hits.length ? `${hits.length} Treffer · ${semantic.length} von der KI ausgewählt` : "Keine passende Notiz gefunden." : exact.length ? `${exact.length} wörtliche Treffer` : "Keine wörtlichen Treffer."}</p>}
+        {hits.length > 0 && <div className="mt-2 divide-y divide-line">
+          {hits.map((hit) => <button key={hit.id} type="button" className="block min-h-11 w-full rounded-md px-2 py-3 text-left hover:bg-white/5" onClick={() => {
+            const note = document.getElementById(`note-${hit.id}`);
+            if (note instanceof HTMLDetailsElement) {
+              close();
+              note.open = true;
+              note.querySelector("summary")?.focus({ preventScroll: true });
+              note.scrollIntoView({ block: "start" });
+            }
+          }}>
+            <span className="block truncate text-sm font-semibold text-lime">{byId.get(hit.id)?.title || "Ohne Titel"}</span>
+            <span className="mt-1 block break-words text-xs leading-5 text-zinc-300">{hit.excerpt}</span>
+          </button>)}
+        </div>}
       </div>}
     </div>
+    <p className="mt-1 text-sm text-zinc-500">Platz für Einfälle, Erkenntnisse und alles, was Sie festhalten möchten.</p>
   </div>;
 }
