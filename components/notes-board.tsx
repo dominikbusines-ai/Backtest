@@ -5,6 +5,7 @@ import { ChevronDown, Loader2, NotebookPen, Pencil, Trash2 } from "lucide-react"
 import { z } from "zod";
 import type { JournalNote } from "@/lib/note-schema";
 import { NoteSummary } from "@/components/note-summary";
+import { NoteSearch } from "@/components/note-search";
 import { noteImagesSchema, type NoteImage } from "@/lib/note-images";
 import { NoteImages, SavedNoteImages, fetchNoteImages } from "@/components/note-images";
 
@@ -167,6 +168,7 @@ export function NotesBoard() {
 
   return (
     <div className="space-y-7">
+      <NoteSearch notes={notes} loading={loading} />
       <form onSubmit={(event) => void save(event)} className="panel space-y-4 p-4 sm:p-6" aria-label="Notiz verfassen">
         <h2 className="text-sm font-semibold">{draft?.updated_at ? "Notiz bearbeiten" : "Gedanken festhalten"}</h2>
         <label className="block"><span className="label">Titel <span className="normal-case tracking-normal">· optional</span></span>
