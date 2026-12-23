@@ -6,10 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "prebuild": "node scripts/voice-assets.mjs",
+    "predev": "node scripts/voice-assets.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.121.0",
+    "@huggingface/transformers": "^3.8.1",
     "@supabase/supabase-js": "latest",
     "lucide-react": "latest",
     "next": "latest",

@@ -25,7 +25,7 @@ async function shrinkImage(file: File): Promise<Blob> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function NoteImages({ children, images, noteId, disabled = false, onChange, onBusy }: { children?: React.ReactNode; images: NoteImage[]; noteId?: string; disabled?: boolean; onChange?: (update: (images: NoteImage[]) => NoteImage[]) => void; onBusy?: (busy: boolean) => void }) {
+export function NoteImages({ children, tools, images, noteId, disabled = false, onChange, onBusy }: { children?: React.ReactNode; tools?: React.ReactNode; images: NoteImage[]; noteId?: string; disabled?: boolean; onChange?: (update: (images: NoteImage[]) => NoteImage[]) => void; onBusy?: (busy: boolean) => void }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -65,6 +65,7 @@ export function NoteImages({ children, images, noteId, disabled = false, onChang
             disabled={!noteId || disabled || uploading || images.length >= MAX_NOTE_IMAGES} className="sr-only"
             onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ""; void add(files); }} />
         </label>
+        {tools}
         {uploading && <p role="status" className="text-xs text-lime">Bilder werden hochgeladen…</p>}
       </div>
     </div>}
